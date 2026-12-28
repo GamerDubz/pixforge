@@ -124,9 +124,12 @@ ground. If the shape says nothing, or the sprite sinks into one of the grounds, 
 
 ![The sprites of the example, large, as shapes and at their real size](docs/look.png)
 
+`--grid` numbers the pixels of a sprite, so that x and y of a finding are easy to see.
+
 **How the player moves:** on whole tiles, with `jump` as the highest step and `gap` as the widest hole. In the air it can steer, turn and stop rising at any
-time. It walks, falls, climbs ladders and stands on one-way platforms. If your game has double jumps, wall jumps, moving platforms or slopes, a level can be possible
-although pixforge says it is not.
+time. It walks, falls, climbs ladders and stands on one-way platforms. When the game has them, add `double` for a second jump in the air and `wall` for jumping
+off walls (`player 1x2 jump 3 gap 4 double wall`); the result then says which of them the goal cannot be reached without. If your game has moving platforms or slopes,
+a level can be possible although pixforge says it is not.
 
 **The way as keys:** `-o level1.inputs.json` writes what to press and where the player is after each tick, so an agent or a test can play the level.
 `-o level1.replay.gif` shows it, and `verify-map --replay level1.inputs.json` plays the keys again and names the step that goes wrong, for example after a
@@ -192,12 +195,14 @@ colours, or no `shade` at all.
 | Format | Writes | Reads |
 |---|---|---|
 | `.aseprite` | layers, frames, tags, pivot as a slice, palette; levels with a tilemap layer | visible layers, frames, tags, pivots and tilemaps in RGBA, grayscale and indexed files |
-| Tiled `.tmj` | tile layer, tileset picture, spawn, goal and items as objects | orthogonal maps with CSV or uncompressed layers, tilesets in the map or as `.tsj` |
+| Tiled `.tmj` | tile layer, tileset picture with a terrain set for each `auto` tile, spawn, goal and items as objects | orthogonal maps with CSV or uncompressed layers, tilesets in the map or as `.tsj` |
 | `.ldtk` | a project of LDtk 1.5.3 with tiles, IntGrid and entities | levels in one project file |
 | Godot `.tres` | `SpriteFrames` with the timing and loops of all tags, pivot and drawn box as metadata | |
-| Godot `.tscn` | a scene for Godot 4.3 or newer: tiles with collision shapes, one-way platforms, hazards and ladders on layers of their own, spawn, goal and items | |
+| Godot `.tscn` | a scene for Godot 4.3 or newer: tiles with collision shapes and terrains, one-way platforms, hazards and ladders on layers of their own, spawn, goal and items | |
 | `.png` | an atlas with JSON in Aseprite's own layout, or a sheet to look at | one sprite with one frame |
 | `.gif` | one animation, in its own timing | |
+
+In Tiled and Godot the ground can be painted on: all 16 edge tiles of an `auto` tile are in the tileset, and the editor picks the right one.
 
 pixforge draws with at most 1024x1024 pixels in a sprite and 256 colours. Reading an `.aseprite` file and writing it again keeps what the table names. Hidden
 layers, groups, opacity, blend modes and other slices are not kept: a `note:` names each of them, so keep the original.
@@ -206,12 +211,12 @@ layers, groups, opacity, blend modes and other slices are not kept: a `note:` na
 
 ```
 pixforge eval FILE                       check sprites and levels
-pixforge lint FILE --palette pico8       only sprites, and only these colours
+pixforge lint FILE --palette pico8       only sprites, and only these colours; or a .gpl, .hex or .pal file
 pixforge lint FILE --style hero.pix      do they look like the sprites in there?
 pixforge verify-map FILE --player "1x2 jump 3 gap 4"
 pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .tres .tscn .pix, or art/ for everything but Godot's
 pixforge export FILE --normals -o hero.tres        also normal maps, for lights in the game
-pixforge render FILE -o sheet.png        a picture of all frames; --look to judge a sprite, --onion for motion, --path for a level
+pixforge render FILE -o sheet.png        a picture of all frames; --look to judge a sprite, --grid to count pixels, --onion for motion, --path for a level
 pixforge render FILE --beside REFERENCE.png -o compare.png
 pixforge serve                           the web page, on this computer
 pixforge export AI.png --snap auto -o hero.pix     the real pixels of an AI's picture
@@ -219,9 +224,10 @@ pixforge spec                            the language and the JSON output
 ```
 
 **In CI:** `--strict` exits with code 3 when something is wrong, `--json` prints one JSON object. `export --strict` then writes nothing.
+`--format github` shows the findings as notes on the lines of a pull request in GitHub Actions, and `--format sarif` writes them for code scanning.
 
-**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 689 tokens of
-context, and the language 673 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
+**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 706 tokens of
+context, and the language 696 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
 [skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it, and
 [skills/pixel-reference/SKILL.md](skills/pixel-reference/SKILL.md) how to draw a sprite after a picture, round by round.
 
@@ -237,7 +243,7 @@ program with the WASM. The parts are `pf-core` (the model), `pf-dsl`, `pf-lint`,
 
 ## How well it works
 
-- 34 sprites and 23 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
+- 34 sprites and 27 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
 - A second, slow and simple solver plays random levels. In 20,000 rounds it and the fast one never disagreed about what can be reached or where the player is stuck,
   and the keys for every level that can be finished lead to the goal by the rules of both.
   (`ROUNDS=20000 cargo test --release -p pixforge-play`)
@@ -256,25 +262,25 @@ the browser version, already loaded, in Node 24.
 
 | | Program | WASM |
 |---|---:|---:|
-| Start up, and print the language | 14.2 ms |  |
-| Check the example: 6 sprites, 1 level | 16.7 ms | 2.2 ms |
-| Check a level of 60 x 17 tiles | 15.3 ms | 0.6 ms |
-| Check a level of 200 x 20 tiles | 17.2 ms | 1.9 ms |
-| Check a level of 1,000 x 30 tiles | 24.5 ms | 8.4 ms |
-| Check 10 sprites, 32 x 32, 8 frames each | 25.8 ms | 14.5 ms |
-| Check 100 sprites, 32 x 32, 8 frames each | 125.2 ms | 137.2 ms |
-| Export the example to every format | 48.7 ms | 8.0 ms |
-| Onion skin of 10 sprites | 213.5 ms | 249.5 ms |
-| Size on disk (Windows) | 1.47 MiB | 0.90 MiB, 347 KiB compressed |
+| Start up, and print the language | 13.4 ms |  |
+| Check the example: 6 sprites, 1 level | 16.1 ms | 2.3 ms |
+| Check a level of 60 x 17 tiles | 14.7 ms | 0.6 ms |
+| Check a level of 200 x 20 tiles | 16.5 ms | 1.9 ms |
+| Check a level of 1,000 x 30 tiles | 24.8 ms | 8.7 ms |
+| Check 10 sprites, 32 x 32, 8 frames each | 25.7 ms | 13.1 ms |
+| Check 100 sprites, 32 x 32, 8 frames each | 128.4 ms | 124.8 ms |
+| Export the example to every format | 47.0 ms | 8.1 ms |
+| Onion skin of 10 sprites | 202.9 ms | 240.9 ms |
+| Size on disk (Windows) | 1.52 MiB | 0.93 MiB, 359 KiB compressed |
 
 The level checker alone, without starting up or reading text:
 
 | Level | Time |
 |---|---:|
-| The example, 24 x 10 tiles | 0.25 ms |
-| 60 x 17 tiles | 0.52 ms |
-| 200 x 20 tiles | 1.61 ms |
-| 1,000 x 30 tiles | 8.74 ms |
+| The example, 24 x 10 tiles | 0.26 ms |
+| 60 x 17 tiles | 0.54 ms |
+| 200 x 20 tiles | 1.67 ms |
+| 1,000 x 30 tiles | 9.05 ms |
 
 Run `node bench/bench.mjs` after building. It also checks that no result has changed; every sample is in `bench/results.json`. The levels and sprites are made by
 `bench/inputs.mjs`.

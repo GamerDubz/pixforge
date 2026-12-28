@@ -38,6 +38,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             assert kinds.get(ground.data[y][x]) == want.get(c), (x, y, c)
     assert {o.class_ for o in things.tiled_objects} == {"goal", "item", "spawn"}
     assert m.properties["jump_height_tiles"] == 3
+    # The ground can be painted with in the editor: 15 of its 16 tiles have a side that goes on, and each says which.
+    (ground_set,) = ts.wang_sets
+    assert ground_set.wang_type == "edge" and [c.name for c in ground_set.wang_colors] == ["dirt"]
+    ids = {i: tuple(t.wang_id) for i, t in ground_set.wang_tiles.items()}
+    assert len(ids) == len(set(ids.values())) == 15 and all(set(w[1::2]) == {0} for w in ids.values())
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c == "#":
+                same = lambda a, b: int(not (0 <= a < 24 and 0 <= b < len(rows)) or rows[b][a] == "#")
+                want_id = (same(x, y - 1), 0, same(x + 1, y), 0, same(x, y + 1), 0, same(x - 1, y), 0)
+                assert ids.get(ground.data[y][x] - 1, (0,) * 8) == want_id, (x, y)
     print("Tiled map: pytiled-parser reads it, and every tile has its class")
 
     # LDtk

@@ -5,13 +5,15 @@
 pub use pf_core as core;
 use pf_core::*;
 pub use pf_dsl::{SPEC, print};
-use pf_io::{ase, atlas, godot, image::Image, ldtk, normal, tiled, view};
+use pf_io::{ase, atlas, godot, image::Image, ldtk, normal, palette, tiled, view};
 pub use pf_play::Step;
 use pf_play::{Verdict, verify};
 use serde::{Deserialize, Serialize};
 
+mod report;
 mod snap;
 mod style;
+pub use report::{annotations, sarif};
 
 /// Gives the content of a file that another one refers to.
 pub type Find<'a> = &'a dyn Fn(&str) -> Result<String, String>;
@@ -52,6 +54,9 @@ pub struct Way {
     pub path: Vec<(i32, i32)>,
     pub reached: usize,
     pub places: usize,
+    /// What the player cannot do without: `drop`, `double`, `wall`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<&'static str>,
 }
 
 impl Report {
@@ -93,9 +98,9 @@ pub fn check(p: &Project, what: What) -> Report {
     }
     if what != What::Sprites {
         for m in &p.maps {
-            let Verdict { map, solved, jumps, path, reached, places, findings, .. } = verify(m);
+            let Verdict { map, solved, jumps, path, reached, places, needs, findings, .. } = verify(m);
             r.findings.extend(findings);
-            r.maps.push(Way { map, solved, jumps, path, reached, places });
+            r.maps.push(Way { map, solved, jumps, path, reached, places, needs });
         }
     }
     r.settle();
@@ -125,7 +130,8 @@ pub struct Replay {
 pub fn inputs(m: &Map) -> Result<Replay, String> {
     let about = "Each step holds its keys and lets all go at its end; `at` is where the lower left tile of the player is after \
                  every tick, the time to cross one tile. A step with `jump` that begins on the ground is a new jump, and the \
-                 jump rises for as long as the key is held. `drop` lets go of a ladder or falls through a one-way platform.";
+                 jump rises for as long as the key is held. `drop` lets go of a ladder or falls through a one-way platform. `again` lets \
+                 go of the jump key and presses it anew in the air, for a second jump or a jump off a wall.";
     Ok(Replay { map: m.name.clone(), about: about.into(), steps: pf_play::inputs(m)? })
 }
 
@@ -168,6 +174,9 @@ pub fn load(name: &str, data: &[u8], player: Option<Player>, find: Find) -> Resu
         return ase::read_png(data, stem);
     }
     let t = String::from_utf8_lossy(data);
+    if [".hex", ".gpl", ".pal"].iter().any(|e| low.ends_with(e)) {
+        return palette::read(&t);
+    }
     let maps = |maps| Project { maps, ..Default::default() };
     if low.ends_with(".ldtk") {
         return ldtk::read(&t, player).map(maps);
@@ -283,6 +292,8 @@ pub enum View {
     /// All frames, with what was found.
     Sheet,
     Onion,
+    /// All frames with lines between the pixels and numbers at the edges, to name a pixel by its place.
+    Grid,
     /// The first frame large, as a shape, and at its real size on light and dark ground.
     Look,
     /// The map with the way to the goal.
@@ -295,6 +306,13 @@ pub fn render(p: &Project, v: View, k: &Pick) -> Result<Image, String> {
             let l = many(p, k)?;
             let found: Vec<Finding> = l.iter().flat_map(|s| pf_lint::lint(p, s)).collect();
             view::sheet(p, &l, &found, k.scale)
+        }
+        View::Grid => {
+            let mut l = many(p, k)?;
+            if l.iter().any(|s| !s.tile) && k.sprite.is_none() {
+                l.retain(|s| !s.tile);
+            }
+            view::grid(p, &l, k.scale)
         }
         View::Look => {
             let mut l = many(p, k)?;
@@ -341,7 +359,7 @@ pub type File = (String, Vec<u8>);
 
 /// Everything that has to be written for one name: the file, and those that belong to it.
 ///
-/// `.png` is the atlas with its `.json`; `.sheet.png`, `.look.png`, `.onion.png` and `.map.png` are pictures to look at.
+/// `.png` is the atlas with its `.json`; `.sheet.png`, `.look.png`, `.onion.png`, `.grid.png` and `.map.png` are pictures to look at.
 pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
     let cut = name.rfind(['/', '\\']).map_or(0, |i| i + 1);
     let (dir, file) = name.split_at(cut);
@@ -356,9 +374,12 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
     if stem.is_empty() {
         return Err(format!("`{name}` has no name before its ending"));
     }
-    let looks = [".sheet.png", ".look.png", ".onion.png", ".map.png"].iter().any(|e| ends(e));
+    let looks = [".sheet.png", ".look.png", ".onion.png", ".grid.png", ".map.png"].iter().any(|e| ends(e));
     if k.normals && (looks || ![".png", ".tmj", ".ldtk", ".tres", ".tscn"].iter().any(|e| ends(e))) {
         return Err(format!("`{name}` cannot have normals: they go with .png, .tmj, .ldtk, .tres, .tscn and a folder/"));
+    }
+    if [".hex", ".gpl", ".pal"].iter().any(|e| ends(e)) {
+        return one(palette::write(p, stem, &low)?.into_bytes());
     }
     if ends(".pix") {
         return one(print(p).into_bytes());
@@ -392,6 +413,9 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
     }
     if ends(".onion.png") {
         return picture(View::Onion);
+    }
+    if ends(".grid.png") {
+        return picture(View::Grid);
     }
     if ends(".map.png") {
         return picture(View::Map);
@@ -436,7 +460,7 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
         return godot(godot::level(p, map(p, k, stem)?, &tiles, &things, k.normals)?);
     }
     Err(format!(
-        "cannot write `{name}`: the name must end in .aseprite, .png, .gif, .tmj, .ldtk, .tres, .tscn, .inputs.json or .pix"
+        "cannot write `{name}`: the name must end in .aseprite, .png, .gif, .tmj, .ldtk, .tres, .tscn, .inputs.json, .hex, .gpl, .pal or .pix"
     ))
 }
 
@@ -504,6 +528,16 @@ pub fn report_text(r: &Report) -> String {
             format!("the goal can be reached with {}", n(w.jumps, "jump"))
         } else {
             "the goal cannot be reached".into()
+        };
+        let named = |n: &&str| match *n {
+            "double" => "the second jump",
+            "wall" => "wall jumps",
+            _ => "falling through platforms",
+        };
+        let way = if w.needs.is_empty() {
+            way
+        } else {
+            format!("{way}, not without {}", w.needs.iter().map(named).collect::<Vec<_>>().join(" and "))
         };
         let _ = writeln!(o, "map {}: {way}; the player gets to {} of {}", w.map, w.reached, n(w.places, "place"));
     }

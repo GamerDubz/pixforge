@@ -1,0 +1,15 @@
+# Up between two walls, from one to the other.
+# want: ok
+map m tile 16
+player 1x1 jump 3 gap 4 wall
+|......
+|.....G
+|#...##
+|#...##
+|#...##
+|#...##
+|#...##
+|#...##
+|#...##
+|#@..##
+|######

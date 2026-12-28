@@ -123,6 +123,7 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str, normals: bool) -> 
     let _ = write!(o, "[sub_resource type=\"RectangleShape2D\" id=\"cell\"]\nsize = Vector2({n}, {n})\n\n");
     let _ = write!(o, "[sub_resource type=\"TileSetAtlasSource\" id=\"source\"]\ntexture = {ground}\n");
     let _ = writeln!(o, "texture_region_size = {}", vector((n, n)));
+    let grounds = ts.grounds();
     for (i, k) in ts.kinds.iter().enumerate() {
         let t = format!("{}:{}/0", i as i32 % ts.columns, i as i32 / ts.columns);
         let _ = writeln!(o, "{t} = 0");
@@ -143,6 +144,15 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str, normals: bool) -> 
                 let _ = writeln!(o, "{t}/physics_layer_{l}/polygon_0/one_way = true");
             }
         }
+        // Which sides go on, so that the editor can paint with it.
+        if let (Some(s), Some(c)) = (ts.sides[i], grounds.iter().position(|k| *k == ts.keys[i])) {
+            let _ = writeln!(o, "{t}/terrain_set = 0\n{t}/terrain = {c}");
+            for (b, side) in [(2, "right"), (4, "bottom"), (8, "left"), (1, "top")] {
+                if s & b != 0 {
+                    let _ = writeln!(o, "{t}/terrains_peering_bit/{side}_side = {c}");
+                }
+            }
+        }
         let _ = writeln!(o, "{t}/custom_data_0 = \"{}\"", k.name());
     }
     let _ = write!(o, "\n[sub_resource type=\"TileSet\" id=\"set\"]\ntile_size = {}\n", vector((n, n)));
@@ -152,6 +162,16 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str, normals: bool) -> 
             let _ = writeln!(o, "physics_layer_{i}/collision_mask = 0");
         }
     }
+    if !grounds.is_empty() {
+        // Only the four sides count, and not the corners.
+        let _ = writeln!(o, "terrain_set_0/mode = 2");
+    }
+    for (i, k) in grounds.iter().enumerate() {
+        let name = m.tiles.iter().find(|t| t.key == *k).and_then(|t| t.sprite.as_deref()).unwrap_or("ground");
+        let c = [(0.23, 0.36, 0.79), (0.69, 0.24, 0.33), (0.22, 0.72, 0.39), (0.94, 0.49, 0.34)][i % 4];
+        let _ = writeln!(o, "terrain_set_0/terrain_{i}/name = \"{name}\"");
+        let _ = writeln!(o, "terrain_set_0/terrain_{i}/color = Color({}, {}, {}, 1)", c.0, c.1, c.2);
+    }
     let _ =
         writeln!(o, "custom_data_layer_0/name = \"kind\"\ncustom_data_layer_0/type = 4\nsources/0 = SubResource(\"source\")\n");
 
@@ -160,8 +180,8 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str, normals: bool) -> 
     let q = m.player;
     let _ = writeln!(
         o,
-        "metadata/player = {{\n\"collider_h\": {},\n\"collider_w\": {},\n\"drop\": {},\n\"jump_height_tiles\": {},\n\"max_gap_tiles\": {}\n}}",
-        q.collider_h, q.collider_w, q.drop, q.jump_height_tiles, q.max_gap_tiles
+        "metadata/player = {{\n\"collider_h\": {},\n\"collider_w\": {},\n\"double\": {},\n\"drop\": {},\n\"jump_height_tiles\": {},\n\"max_gap_tiles\": {},\n\"wall\": {}\n}}",
+        q.collider_h, q.collider_w, q.double, q.drop, q.jump_height_tiles, q.max_gap_tiles, q.wall
     );
     let layers: Vec<String> = LAYERS.iter().enumerate().map(|(i, l)| format!("\"{l}\": {}", i + 1)).collect();
     let _ = writeln!(o, "metadata/collision_layers = {{\n{}\n}}\n", layers.join(",\n"));

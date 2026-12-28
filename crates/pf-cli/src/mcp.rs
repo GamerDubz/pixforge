@@ -29,7 +29,7 @@ const TOOLS: &[Tool] = &[
             ("normals", "`yes`: also a normal map for each .png, .tmj, .ldtk, .tres, .tscn, for lights in the game", false),
             (
                 "view",
-                "sheet, look (large, as a shape, at real size), onion or map: also return this picture. Or the path of a reference .png, to see a sprite beside it",
+                "sheet, grid (pixels with their x and y), look (large, as a shape, at real size), onion or map: also return this picture. Or the path of a reference .png, to see a sprite beside it",
                 false,
             ),
             ("sprite", "Which one, for a reference", false),
@@ -58,7 +58,7 @@ const TOOLS: &[Tool] = &[
         about: "Prove that a platformer level can be finished, or name the tiles where it cannot: gaps, steps, places without a way out.",
         args: &[
             SOURCE,
-            ("player", "Such as \"1x2 jump 3 gap 4\", instead of what the file says", false),
+            ("player", "Such as \"1x2 jump 3 gap 4 [drop] [double] [wall]\", instead of what the file says", false),
             ("replay", "Also play these inputs: the JSON, or the path, of NAME.inputs.json", false),
         ],
     },
@@ -103,9 +103,10 @@ fn eval(a: &Value) -> Result<Vec<Content>, String> {
         "" => None,
         "sheet" => Some(View::Sheet),
         "look" => Some(View::Look),
+        "grid" => Some(View::Grid),
         "onion" => Some(View::Onion),
         "map" => Some(View::Map),
-        v => return Err(format!("`view` is sheet, look, onion or map, not `{v}`")),
+        v => return Err(format!("`view` is sheet, grid, look, onion or map, not `{v}`")),
     };
     let r = check(&p, What::All);
     let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;

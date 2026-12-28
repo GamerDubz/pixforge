@@ -491,7 +491,9 @@ fn same_colors(p: &Project, s: &Sprite) -> Vec<Finding> {
     for (i, (a, _)) in l.iter().enumerate() {
         for (b, (f, x, y)) in &l[i + 1..] {
             let (c, d) = (p.rgba(**a), p.rgba(**b));
-            if (0..3).all(|i| c[i].abs_diff(d[i]) <= 4) {
+            let (e, g) = (color::lab(c), color::lab(d));
+            // Next to each other a difference of 0.02 can just be seen.
+            if (0..3).map(|i| (e[i] - g[i]).powi(2)).sum::<f32>().sqrt() < 0.02 {
                 let m = format!(
                     "the colours `{}` ({}) and `{}` ({}) look the same",
                     p.key(**a),

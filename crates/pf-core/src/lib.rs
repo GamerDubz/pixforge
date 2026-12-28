@@ -210,11 +210,15 @@ pub struct Player {
     pub max_gap_tiles: u8,
     /// Can let itself fall through a oneway tile.
     pub drop: bool,
+    /// Can jump once more in the air, until it stands again.
+    pub double: bool,
+    /// Can jump away from a wall in the air, and from the same side only after a wall on the other side or the ground.
+    pub wall: bool,
 }
 
 impl Default for Player {
     fn default() -> Self {
-        Self { collider_w: 1, collider_h: 1, jump_height_tiles: 3, max_gap_tiles: 4, drop: false }
+        Self { collider_w: 1, collider_h: 1, jump_height_tiles: 3, max_gap_tiles: 4, drop: false, double: false, wall: false }
     }
 }
 

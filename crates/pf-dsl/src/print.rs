@@ -61,9 +61,10 @@ pub fn print(p: &Project) -> String {
     for m in &p.maps {
         let _ = writeln!(o, "\nmap {} tile {}", m.name, m.tile);
         let q = m.player;
-        let drop = if q.drop { " drop" } else { "" };
+        let more: String =
+            [(q.drop, " drop"), (q.double, " double"), (q.wall, " wall")].iter().filter(|a| a.0).map(|a| a.1).collect();
         let _ =
-            writeln!(o, "player {}x{} jump {} gap {}{drop}", q.collider_w, q.collider_h, q.jump_height_tiles, q.max_gap_tiles);
+            writeln!(o, "player {}x{} jump {} gap {}{more}", q.collider_w, q.collider_h, q.jump_height_tiles, q.max_gap_tiles);
         for t in &m.tiles {
             let _ = write!(o, "tile {} {}", t.key, t.kind.name());
             if let Some(s) = &t.sprite {

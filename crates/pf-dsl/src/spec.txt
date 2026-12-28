@@ -20,14 +20,14 @@ sprite left = hero | flip x
 dirt | autotile kg                 16 edge tiles: k on the open edge, g inside it
 
 map level1 tile 16
-player 1x2 jump 3 gap 4 [drop]     tiles: size, highest step, widest hole; drop = falls through oneway on purpose
+player 1x2 jump 3 gap 4 [drop] [double] [wall]     tiles: size, highest step, widest hole; drop = falls through oneway on purpose; double = second jump in the air; wall = jumps off walls
 tile # solid dirt auto             CHARACTER KIND [SPRITE [auto]]
 tile o item coin                   kinds: air . solid # oneway = hazard ^ ladder H spawn @ goal G item *
 |...@....G..
 |###########
 
-Results: {ok, sprites:[...], maps:[{map, solved, jumps, path:[[x,y]], reached, places}], replay, findings:[{code, level:error|warning|info, sprite|map, layer, frame, x, y, at:[[x,y]], message, fix}], notes:[what reading the file left out, and the style]}
+Results: {ok, sprites:[...], maps:[{map, solved, jumps, path:[[x,y]], reached, places, needs}], replay, findings:[{code, level:error|warning|info, sprite|map, layer, frame, x, y, at:[[x,y]], message, fix}], notes:[what reading the file left out, and the style]}
 x, y from 0; frames from 1. ok is false after an error, and after a warning about a sprite; --strict then exits 3.
-NAME.inputs.json is {map, steps:[{hold:[left right up down jump drop], at:[[x,y] after each tick]}]}: the keys that finish the level.
+NAME.inputs.json is {map, steps:[{hold:[left right up down jump drop again], at:[[x,y] after each tick]}]}: the keys that finish the level.
 Sprite codes: clipped off-palette stray-alpha double-pixel jaggy orphan-pixel cut-off pivot-drift loop-jump loop-stutter flicker same-color; with a style: style-outline style-color style-light style-count style-size
 Map codes: no-spawn no-goal goal-unreachable impossible-gap too-high soft-lock dead-end item-unreachable unreachable-platform

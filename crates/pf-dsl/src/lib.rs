@@ -577,6 +577,8 @@ impl Parser {
                         "jump" => p.jump_height_tiles = w.get("a height in tiles, up to 32", small)?,
                         "gap" => p.max_gap_tiles = w.get("a width in tiles, up to 32", small)?,
                         "drop" => p.drop = true,
+                        "double" => p.double = true,
+                        "wall" => p.wall = true,
                         s => {
                             let (a, b) =
                                 size(s).filter(|(a, b)| (1..=16).contains(a) && (1..=16).contains(b)).ok_or_else(|| {

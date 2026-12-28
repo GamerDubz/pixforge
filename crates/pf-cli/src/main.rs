@@ -15,18 +15,19 @@ pixforge makes pixel art and tilemaps from text, checks them, and writes files f
   pixforge eval FILE...                check everything: sprites and levels
   pixforge lint FILE...                craft mistakes in sprites (--palette FILE: only its colours are allowed;
                                        --style FILE: do they look like the sprites in there?)
-  pixforge verify-map FILE...          can the levels be finished? (--player \"1x2 jump 3 gap 4\")
+  pixforge verify-map FILE...          can the levels be finished? (--player \"1x2 jump 3 gap 4 double wall\")
   pixforge export FILE -o OUT          .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
-                                       .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level); --normals: also
+                                       .hex .gpl .pal (palette) .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level); --normals: also
                                        normal maps, so that lights in the game shade the sprites
   pixforge render FILE -o OUT.png      a picture to look at: all frames; --onion for motion, --path for a level,
+                                       --grid for lines between the pixels and their numbers,
                                        --look to judge a sprite: large, as a shape, and at its real size,
                                        --beside REFERENCE.png to compare a sprite with a picture
   pixforge spec                        the pix-pipe language and the JSON output
   pixforge mcp                         serve AI agents over standard input and output
   pixforge serve [ADDRESS]             the web page, on this computer (127.0.0.1:8095)
 
-FILE is pix-pipe text (.pix), .aseprite, .png, .tmj or .ldtk; - is standard input.
+FILE is pix-pipe text (.pix), .aseprite, .png, .tmj, .ldtk, or a palette (.hex .gpl .pal); - is standard input.
 
   --sprite, --map, --tag NAME          which one, when there are several
   --scale N                            size of a pixel in render and .gif
@@ -35,6 +36,7 @@ FILE is pix-pipe text (.pix), .aseprite, .png, .tmj or .ldtk; - is standard inpu
   --replay FILE                        verify-map also plays these inputs (.inputs.json)
   --strict                             exit with code 3 when something is wrong; export then writes nothing
   --json                               JSON instead of text
+  --format github, --format sarif      notes on the lines of a pull request in GitHub Actions, or SARIF 2.1.0
 
 Exit codes: 0 done, 2 the input could not be read, 3 --strict and something is wrong.";
 
@@ -79,7 +81,7 @@ fn emit(data: &[u8]) {
 fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
     let strict = a.contains("--strict");
     let json = a.contains("--json");
-    let (onion, path, look) = (a.contains("--onion"), a.contains("--path"), a.contains("--look"));
+    let (onion, path, look, grid) = (a.contains("--onion"), a.contains("--path"), a.contains("--look"), a.contains("--grid"));
     let normals = a.contains("--normals");
     if normals && cmd != "export" {
         return Err("--normals goes with export".into());
@@ -93,6 +95,14 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
     if style.is_some() && !matches!(cmd, "eval" | "lint") {
         return Err("--style goes with eval and lint".into());
     }
+    let format = opt("--format")?;
+    if format.is_some() && !matches!(cmd, "eval" | "lint" | "verify-map") {
+        return Err("--format goes with eval, lint and verify-map".into());
+    }
+    if let Some(f) = format.as_deref().filter(|f| !matches!(*f, "github" | "sarif" | "json" | "text")) {
+        return Err(format!("--format is github, sarif, json or text, not {f}"));
+    }
+    let json = json || format.as_deref() == Some("json");
     let colors = opt("--colors")?.map(|s| s.parse().map_err(|_| "--colors is a number from 2 to 255")).transpose()?;
     if colors.is_some() && snap.is_none() {
         return Err("--colors goes with --snap".into());
@@ -156,7 +166,22 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
                 }
                 l.push(r);
             }
-            if json {
+            if let Some(how @ ("github" | "sarif")) = format.as_deref() {
+                // Lines can be named in text only.
+                let texts: Vec<String> = rest
+                    .iter()
+                    .map(|f| {
+                        if f.to_lowercase().ends_with(".pix") {
+                            files::read(f).map(|b| String::from_utf8_lossy(&b).into_owned())
+                        } else {
+                            Ok(String::new())
+                        }
+                    })
+                    .collect::<Result<_, _>>()?;
+                let q: Vec<_> = rest.iter().zip(&texts).zip(&l).map(|((f, t), r)| (f.as_str(), t.as_str(), r)).collect();
+                let o = if how == "github" { pf_api::annotations(&q) } else { pf_api::sarif(&q, env!("CARGO_PKG_VERSION")) };
+                emit(o.as_bytes());
+            } else if json {
                 let v = if let [r] = &l[..] { serde_json::to_string(r) } else { serde_json::to_string(&l) };
                 emit((v.map_err(|e| e.to_string())? + "\n").as_bytes());
             } else {
@@ -191,6 +216,8 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
             let p = one()?;
             let v = if look {
                 View::Look
+            } else if grid {
+                View::Grid
             } else if onion {
                 View::Onion
             } else if path {

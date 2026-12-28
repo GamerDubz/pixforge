@@ -107,10 +107,9 @@ pub fn tiles(p: &Project, m: &Map, t: &Tileset) -> Image {
     let mut o = t.image();
     o.fill(0, 0, o.w, o.h, FLAT);
     for n in 0..t.tiles.len() {
-        let Some(i) = t.cells.iter().position(|c| *c == Some(n)).map(|i| i as i32) else { continue };
-        let (x, y) = (i % m.w, i / m.w);
-        if let Some(s) = m.at(x, y).sprite.as_ref().and_then(|s| p.sprite(s)) {
-            let (n, f) = (n as i32, m.frame(x, y, s));
+        let of = m.tiles.iter().find(|q| q.key == t.keys[n]);
+        if let Some(s) = of.and_then(|q| q.sprite.as_ref()).and_then(|s| p.sprite(s)) {
+            let (n, f) = (n as i32, t.sides[n].unwrap_or(0));
             o.image(&frame(p, s, f), n % t.columns * t.size, n / t.columns * t.size);
         }
     }

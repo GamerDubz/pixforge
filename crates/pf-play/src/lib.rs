@@ -3,6 +3,9 @@
 //! The player moves on whole tiles. A jump follows a parabola that reaches `jump_height_tiles` and is back at the height
 //! where it began after `max_gap_tiles` empty tiles; one step of time is the time to cross one tile. In the air the player
 //! can steer, stop and turn round at any time, and end the rise early.
+//!
+//! With `double` it jumps once more in the air, as high as from the ground. With `wall` it jumps away from a solid tile beside
+//! it, and not from the same side again before it touched the ground or a wall on the other side.
 #![forbid(unsafe_code)]
 
 mod replay;
@@ -23,6 +26,8 @@ pub struct Verdict {
     /// Tiles the player can stand on, and how many of them it gets to.
     pub reached: usize,
     pub places: usize,
+    /// Which of `drop`, `double` and `wall` the goal cannot be reached without.
+    pub needs: Vec<&'static str>,
     pub findings: Vec<Finding>,
     /// Every tile along that way, for a picture.
     #[serde(skip)]
@@ -44,8 +49,11 @@ const LADDER: u8 = 8;
 const GOAL: u8 = 16;
 /// Only oneway tiles hold the player.
 const LOOSE: u8 = 32;
+/// Solid tiles right beside the body.
+const WALL_LEFT: u8 = 64;
+const WALL_RIGHT: u8 = 128;
 
-/// Standing or climbing; higher numbers are steps of a jump.
+/// Standing or climbing; higher numbers are steps of a jump, and beyond those the same steps after jumps in the air.
 const REST: usize = 0;
 
 struct World {
@@ -63,6 +71,8 @@ struct World {
     phases: usize,
     can_jump: bool,
     drop: bool,
+    double: bool,
+    wall: bool,
 }
 
 /// What one move leads to.
@@ -73,6 +83,8 @@ struct Moves<const TELL: bool> {
     passed: Vec<(i32, i32)>,
     goal: Option<(i32, i32)>,
     dies: bool,
+    /// Added to every step in the air: which jumps were used up.
+    used: usize,
     /// With `TELL`, which keys lead there: in `keys` for each of `to`, and in `goals`.
     key: u8,
     keys: Vec<u8>,
@@ -80,7 +92,10 @@ struct Moves<const TELL: bool> {
 }
 
 impl<const TELL: bool> Moves<TELL> {
-    fn push(&mut self, s: (i32, i32, usize), more: u8) {
+    fn push(&mut self, mut s: (i32, i32, usize), more: u8) {
+        if s.2 != REST {
+            s.2 += self.used;
+        }
         self.to.push(s);
         if TELL {
             self.keys.push(self.key | more);
@@ -97,12 +112,14 @@ const JUMP: u8 = 16;
 const DROP: u8 = 32;
 /// Lets go of the jump key while still rising. This takes no time.
 const RELEASE: u8 = 64;
+/// Presses the jump key anew in the air.
+const AGAIN: u8 = 128;
 
 impl World {
     fn new(m: &Map) -> Self {
         let q = m.player;
         let (cw, ch) = (q.collider_w as i32, q.collider_h as i32);
-        let pad = q.jump_height_tiles as i32 + ch + 1;
+        let pad = q.jump_height_tiles as i32 * if q.double { 2 } else { 1 } + ch + 1;
         let (w, h) = (m.w, m.h + pad);
         let kind = |x: i32, y: i32| if y < pad { Kind::Air } else { m.kind(x, y - pad) };
         let mut flags = vec![0u8; (w * h) as usize];
@@ -119,6 +136,10 @@ impl World {
                             _ => {}
                         }
                     }
+                }
+                if q.wall {
+                    let solid = |x: i32| (0..w).contains(&x) && (y - ch + 1..=y).any(|y| kind(x, y) == Kind::Solid);
+                    f |= if solid(x - 1) { WALL_LEFT } else { 0 } | if solid(x + cw) { WALL_RIGHT } else { 0 };
                 }
                 if y + 1 < h {
                     let below: Vec<Kind> = (x..x + cw).map(|x| kind(x, y + 1)).collect();
@@ -151,7 +172,11 @@ impl World {
         let mut steps = steps;
         // Over an edge the player goes down at once.
         steps.push((0, steps[fall].1.min(-1)));
-        World { w, h, pad, flags, phases: steps.len(), steps, fall, off, can_jump: q.jump_height_tiles > 0, drop: q.drop }
+        let can_jump = q.jump_height_tiles > 0;
+        let (double, wall) = (q.double && can_jump, q.wall && can_jump);
+        // One set of steps for each way in which jumps can be used up: the second jump, and the side of the last wall.
+        let phases = steps.len() * if double { 2 } else { 1 } * if wall { 3 } else { 1 };
+        World { w, h, pad, flags, phases, steps, fall, off, can_jump, drop: q.drop, double, wall }
     }
 
     fn at(&self, x: i32, y: i32) -> u8 {
@@ -233,20 +258,30 @@ impl World {
         }
     }
 
-    fn step<const TELL: bool>(&self, (x, y, t): (i32, i32, usize), m: &mut Moves<TELL>) {
+    /// The step without what was used up.
+    fn phase(&self, t: usize) -> usize {
+        t % self.steps.len()
+    }
+
+    /// `key` is 0 when a jump goes on, and says how a new one begins. With `only` it has to go to that side at once.
+    fn step<const TELL: bool>(&self, (x, y, t): (i32, i32, usize), key: u8, only: i32, m: &mut Moves<TELL>) {
         let (up, dy) = self.steps[t];
         let (peak, end) = (y - up, y - dy);
         let next = if t == self.off { self.fall + 1 } else { (t + 1).min(self.steps.len() - 2) };
-        let jump = if t == REST { JUMP } else { 0 };
-        m.key = jump;
-        self.column(x, y, peak, end, next, m);
-        if up > 0 && t != REST {
+        m.key = key;
+        if only == 0 {
+            self.column(x, y, peak, end, next, m);
+        }
+        if up > 0 && key == 0 {
             // Lets go of the button.
             m.key = RELEASE;
             self.float(x, y, self.fall, m);
         }
         for side in [x - 1, x + 1] {
-            m.key = jump | if side < x { LEFT } else { RIGHT };
+            if side == x - only {
+                continue;
+            }
+            m.key = key | if side < x { LEFT } else { RIGHT };
             // Crosses over at every height that the step passes, on the way up and on the way down.
             let mut l = y;
             loop {
@@ -254,7 +289,14 @@ impl World {
                 if t != self.off && self.fits(side, l) && self.touch(side, l, m) {
                     self.column(side, l, peak, end, next, m);
                 }
-                if l <= peak || !self.fits(x, l - 1) || self.at(x, l - 1) & (DEAD | GOAL) != 0 {
+                if l <= peak || !self.fits(x, l - 1) {
+                    break;
+                }
+                // Otherwise `column` was here already.
+                if only != 0 {
+                    self.touch(x, l - 1, m);
+                }
+                if self.at(x, l - 1) & (DEAD | GOAL) != 0 {
                     break;
                 }
                 l -= 1;
@@ -263,7 +305,16 @@ impl World {
                 // Hit a ceiling before the highest point.
                 continue;
             }
-            while l < end && self.at(x, l) & HELD == 0 && l + 1 < self.h && self.at(x, l + 1) & (DEAD | GOAL) == 0 {
+            while l < end && self.at(x, l) & HELD == 0 {
+                if only != 0 {
+                    m.dies |= l + 1 >= self.h;
+                    if l + 1 < self.h {
+                        self.touch(x, l + 1, m);
+                    }
+                }
+                if l + 1 >= self.h || self.at(x, l + 1) & (DEAD | GOAL) != 0 {
+                    break;
+                }
                 l += 1;
                 if self.fits(side, l) && self.touch(side, l, m) {
                     self.sink(side, l, end, next, m);
@@ -278,10 +329,29 @@ impl World {
         m.passed.clear();
         m.keys.clear();
         m.goals.clear();
-        (m.goal, m.dies) = (None, false);
+        (m.goal, m.dies, m.used) = (None, false, 0);
         let (x, y, t) = s;
         if t != REST {
-            return self.step(s, m);
+            let n = self.steps.len();
+            let used = t / n;
+            m.used = used * n;
+            self.step((x, y, t % n), 0, 0, m);
+            // The second jump counts one, and the side of the last wall two or four.
+            let (twice, last) = if self.double { (used % 2, used / 2) } else { (0, used) };
+            let one = if self.double { 2 } else { 1 };
+            if self.double && twice == 0 {
+                m.used = (used + 1) * n;
+                self.step((x, y, 0), JUMP | AGAIN, 0, m);
+            }
+            if self.wall {
+                for (flag, side, away) in [(WALL_LEFT, 1, 1), (WALL_RIGHT, 2, -1)] {
+                    if self.at(x, y) & flag != 0 && last != side {
+                        m.used = (twice + one * side) * n;
+                        self.step((x, y, 0), JUMP | AGAIN, away, m);
+                    }
+                }
+            }
+            return;
         }
         for side in [x - 1, x + 1] {
             m.key = if side < x { LEFT } else { RIGHT };
@@ -308,7 +378,7 @@ impl World {
             m.push((x, y + 1, self.fall), 0);
         }
         if self.can_jump {
-            self.step((x, y, 0), m);
+            self.step((x, y, 0), JUMP, 0, m);
         }
     }
 
@@ -455,6 +525,12 @@ fn groups(l: &[(i32, i32)]) -> Vec<Vec<(i32, i32)>> {
     out
 }
 
+/// The highest step and the widest hole, with the second jump.
+fn reach(q: Player) -> (i32, i32) {
+    let n = if q.double { 2 } else { 1 };
+    (q.jump_height_tiles as i32 * n, q.max_gap_tiles as i32 * n)
+}
+
 /// How wide the hole between two places is, and how much higher the second one is.
 fn distance(q: Player, a: (i32, i32), b: (i32, i32)) -> (i32, i32) {
     (((b.0 - a.0).abs() + q.collider_w as i32 - 2).max(0), a.1 - b.1)
@@ -488,7 +564,8 @@ fn broken_links(w: &World, q: Player, here: &[(i32, i32)], away: &[(i32, i32)]) 
                     continue;
                 }
                 let (hole, rise) = distance(q, a, (x, y));
-                let over = (hole - q.max_gap_tiles as i32).max(0) + (rise - q.jump_height_tiles as i32).max(0);
+                let (high, wide) = reach(q);
+                let over = (hole - wide).max(0) + (rise - high).max(0);
                 // Each place that must be changed counts, so that one is better than two.
                 let c = (base.0 + 3 + over, base.1 + hole + rise.abs());
                 if c < cost[i as usize] {
@@ -545,6 +622,7 @@ pub fn verify(m: &Map) -> Verdict {
         path: vec![],
         reached: 0,
         places: 0,
+        needs: vec![],
         findings: vec![],
         way: vec![],
     };
@@ -604,14 +682,32 @@ pub fn verify(m: &Map) -> Verdict {
         for (n, s) in states.iter().enumerate() {
             let next = states.get(n + 1).map(|s| s.2);
             let jump = s.2 == REST && next.map_or(k.goal.is_some() && !w.held(end.0, end.1), |t| t != REST && t != w.off);
-            v.jumps += jump as usize;
+            // A new jump in the air uses something up.
+            let again = states.get(n + 1).is_some_and(|q| q.2 != REST && q.2 / w.steps.len() != s.2 / w.steps.len());
+            v.jumps += (jump || again) as usize;
             let lands = n > 0 && states[n - 1].2 != REST;
-            if n == 0 || (s.2 == REST && (lands || next != Some(REST))) {
+            if n == 0 || again || (s.2 == REST && (lands || next != Some(REST))) {
                 v.path.push(show((s.0, s.1)));
             }
         }
         v.path.push(show(end));
         v.path.dedup();
+        for (name, without) in [
+            ("drop", Player { drop: false, ..q }),
+            ("double", Player { double: false, ..q }),
+            ("wall", Player { wall: false, ..q }),
+        ] {
+            if without != q && w.at(sx, sy) & GOAL == 0 {
+                let mut n = m.clone();
+                n.player = without;
+                let o = World::new(&n);
+                // The rows above the map differ.
+                let at = o.begin(sx, sy - w.pad + o.pad);
+                if walk(&o, &[at]).goal.is_none() {
+                    v.needs.push(name);
+                }
+            }
+        }
     } else if !goals.is_empty() {
         let links = broken_links(&w, q, &here, &away);
         add(
@@ -627,11 +723,13 @@ pub fn verify(m: &Map) -> Verdict {
             let (hole, rise) = distance(q, r, u);
             let (a, b) = (show(r), show(u));
             let way = format!("from ({}, {}) to ({}, {})", a.0, a.1, b.0, b.1);
-            if rise > q.jump_height_tiles as i32 {
-                let m = format!("the step {way} is {rise} high, and the player jumps {}", q.jump_height_tiles);
+            let (high, wide) = reach(q);
+            let both = if q.double { " with both jumps" } else { "" };
+            if rise > high {
+                let m = format!("the step {way} is {rise} high, and the player jumps {high}{both}");
                 add(Finding::new("too-high", Level::Error, m, "add a step between them, or a ladder"), vec![b]);
-            } else if hole > q.max_gap_tiles as i32 {
-                let m = format!("the hole {way} is {hole} wide, and the player clears {}", q.max_gap_tiles);
+            } else if hole > wide {
+                let m = format!("the hole {way} is {hole} wide, and the player clears {wide}{both}");
                 add(
                     Finding::new("impossible-gap", Level::Error, m, "bring the platforms closer, or add one between them"),
                     vec![b],

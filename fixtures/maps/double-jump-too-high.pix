@@ -1,0 +1,16 @@
+# Seven tiles are one more than two jumps of three.
+# want: goal-unreachable m 3,1
+# want: too-high m 2,1
+# want: unreachable-platform m 2,1
+map m tile 16
+player 1x1 jump 3 gap 4 double
+|....
+|...G
+|..##
+|..##
+|..##
+|..##
+|..##
+|..##
+|@.##
+|####

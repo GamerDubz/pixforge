@@ -3,14 +3,15 @@
 use super::*;
 use serde::Deserialize;
 
-/// Keys that are held together, and where the player is after each tick of it.
+/// Keys that are held together, with `again` for a jump key that is pressed anew in the air, and where the player is after each tick of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Step {
     pub hold: Vec<String>,
     pub at: Vec<(i32, i32)>,
 }
 
-const NAMES: [(&str, u8); 6] = [("left", LEFT), ("right", RIGHT), ("up", UP), ("down", DOWN), ("jump", JUMP), ("drop", DROP)];
+const NAMES: [(&str, u8); 7] =
+    [("left", LEFT), ("right", RIGHT), ("up", UP), ("down", DOWN), ("jump", JUMP), ("drop", DROP), ("again", AGAIN)];
 
 fn teller() -> Moves<true> {
     Moves::default()
@@ -53,12 +54,12 @@ pub fn inputs(m: &Map) -> Result<Vec<Step>, String> {
             continue;
         }
         // Going on with a jump needs the key.
-        if s.2 != REST && s.2 < w.fall && key & RELEASE == 0 {
+        if s.2 != REST && w.phase(s.2) < w.fall && key & RELEASE == 0 {
             key |= JUMP;
         }
         key &= !RELEASE;
         let at = (to.0, to.1 - w.pad);
-        if before == Some(key) && !(s.2 == REST && key & JUMP != 0) {
+        if before == Some(key) && !(s.2 == REST && key & JUMP != 0) && key & AGAIN == 0 {
             if let Some(l) = o.last_mut() {
                 l.at.push(at);
             }
@@ -93,7 +94,15 @@ pub fn replay(m: &Map, steps: &[Step]) -> Result<usize, String> {
             while let Some(q) = todo.pop() {
                 w.moves(q, &mut t);
                 let rest = q.2 == REST;
-                let fits = |key: u8| if rest { key == hold && (key & JUMP == 0 || i == 0) } else { key == hold & !JUMP };
+                let fits = |key: u8| {
+                    if hold & AGAIN != 0 {
+                        !rest && key == hold && i == 0
+                    } else if rest {
+                        key == hold && (key & JUMP == 0 || i == 0)
+                    } else {
+                        key == hold & !JUMP
+                    }
+                };
                 // Without the key a jump does not go on rising.
                 let lets_go = hold & JUMP == 0 && t.keys.contains(&RELEASE);
                 for (to, key) in t.to.iter().zip(&t.keys) {

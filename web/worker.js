@@ -6,7 +6,7 @@ const png = b => new Blob([b], { type: 'image/png' });
 
 const jobs = {
   // Everything that the page shows of a project.
-  show({ source, onion }) {
+  show({ source, view }) {
     const t = performance.now();
     const report = JSON.parse(check(source));
     const ms = performance.now() - t;
@@ -18,7 +18,7 @@ const jobs = {
       report, ms,
       motion: used,
       levels: maps.map(m => ({ name: m.map, image: png(render(source, 'map', m.map)) })),
-      sheet: !sprites.length ? null : onion && moving.length ? png(render(source, 'onion')) : png(render(source, 'sheet')),
+      sheet: !sprites.length ? null : png(render(source, view === 'onion' && !moving.length ? 'sheet' : view)),
     };
   },
   read({ name, data }) {

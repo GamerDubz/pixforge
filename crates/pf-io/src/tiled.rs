@@ -43,15 +43,41 @@ pub fn write(p: &Project, m: &Map, image: &str) -> Result<(String, crate::image:
             v
         })
         .collect();
+    // Tiled counts the sides and corners clockwise from the top; a side of 0 belongs to nothing.
+    let grounds = ts.grounds();
+    let name = |k: &char| m.tiles.iter().find(|t| t.key == *k).and_then(|t| t.sprite.clone()).unwrap_or(k.to_string());
+    let wang: Vec<Value> = (0..ts.tiles.len())
+        .filter_map(|i| Some((i, ts.sides[i].filter(|s| *s > 0)?)))
+        .map(|(i, s)| {
+            let c = grounds.iter().position(|k| *k == ts.keys[i]).unwrap_or(0) + 1;
+            let side = |b: usize| if s & b != 0 { c } else { 0 };
+            json!({ "tileid": i, "wangid": [side(1), 0, side(2), 0, side(4), 0, side(8), 0] })
+        })
+        .collect();
+    let colors: Vec<Value> = grounds
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let c = ["#3b5dc9", "#b13e53", "#38b764", "#ef7d57"][i % 4];
+            let tile = ts.keys.iter().position(|q| q == k).unwrap_or(0) + 15;
+            json!({ "name": name(k), "color": c, "probability": 1, "tile": tile })
+        })
+        .collect();
+    let sets = if grounds.is_empty() {
+        vec![]
+    } else {
+        vec![json!({ "name": "ground", "type": "edge", "tile": -1, "colors": colors, "wangtiles": wang })]
+    };
     let q = m.player;
+    let yes = |k: &str, v: bool| json!({ "name": k, "type": "bool", "value": v });
     let int = |k: &str, v: u8| json!({ "name": k, "type": "int", "value": v });
     let j = json!({
         "type": "map", "version": "1.10", "tiledversion": "1.10.2", "orientation": "orthogonal", "renderorder": "right-down",
         "infinite": false, "compressionlevel": -1, "width": m.w, "height": m.h, "tilewidth": n, "tileheight": n,
         "nextlayerid": 3, "nextobjectid": id + 1,
         "properties": [
-            int("collider_h", q.collider_h), int("collider_w", q.collider_w), json!({ "name": "drop", "type": "bool", "value": q.drop }),
-            int("jump_height_tiles", q.jump_height_tiles), int("max_gap_tiles", q.max_gap_tiles)
+            int("collider_h", q.collider_h), int("collider_w", q.collider_w), yes("double", q.double), yes("drop", q.drop),
+            int("jump_height_tiles", q.jump_height_tiles), int("max_gap_tiles", q.max_gap_tiles), yes("wall", q.wall)
         ],
         "layers": [
             { "id": 1, "name": "tiles", "type": "tilelayer", "x": 0, "y": 0, "width": m.w, "height": m.h, "opacity": 1, "visible": true,
@@ -60,7 +86,7 @@ pub fn write(p: &Project, m: &Map, image: &str) -> Result<(String, crate::image:
         ],
         "tilesets": [{
             "firstgid": 1, "name": m.name, "image": image, "imagewidth": img.w, "imageheight": img.h, "tilewidth": n, "tileheight": n,
-            "tilecount": ts.columns * (img.h / n), "columns": ts.columns, "margin": 0, "spacing": 0, "tiles": tiles
+            "tilecount": ts.columns * (img.h / n), "columns": ts.columns, "margin": 0, "spacing": 0, "tiles": tiles, "wangsets": sets
         }]
     });
     Ok((serde_json::to_string(&j).map_err(|e| e.to_string())? + "\n", img))
@@ -183,6 +209,8 @@ pub fn read(
         jump_height_tiles: small("jump_height_tiles", d.jump_height_tiles, 0, 32),
         max_gap_tiles: small("max_gap_tiles", d.max_gap_tiles, 0, 32),
         drop: prop(&j, "drop") == Some(&Value::Bool(true)),
+        double: prop(&j, "double") == Some(&Value::Bool(true)),
+        wall: prop(&j, "wall") == Some(&Value::Bool(true)),
     };
     Ok(from_kinds(name, w, h, tile.min(256) as u16, &cells, player.unwrap_or(own)))
 }

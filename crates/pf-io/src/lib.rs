@@ -10,6 +10,7 @@ pub mod godot;
 pub mod image;
 pub mod ldtk;
 pub mod normal;
+pub mod palette;
 pub mod tiled;
 pub mod view;
 
@@ -22,6 +23,8 @@ pub struct Tileset {
     pub tiles: Vec<Image>,
     pub kinds: Vec<Kind>,
     pub keys: Vec<char>,
+    /// For the pictures of an `auto` tile, on which sides the ground goes on: up is 1, right 2, down 4, left 8.
+    pub sides: Vec<Option<usize>>,
     /// For each cell of the map the place in `tiles`, if there is anything to see.
     pub cells: Vec<Option<usize>>,
     pub size: i32,
@@ -74,16 +77,34 @@ pub fn tile_image(p: &Project, m: &Map, x: i32, y: i32) -> Option<Image> {
 }
 
 pub fn tileset(p: &Project, m: &Map) -> Tileset {
-    let mut t = Tileset { tiles: vec![], kinds: vec![], keys: vec![], cells: vec![], size: m.tile as i32, columns: 1 };
+    let mut t =
+        Tileset { tiles: vec![], kinds: vec![], keys: vec![], sides: vec![], cells: vec![], size: m.tile as i32, columns: 1 };
     for y in 0..m.h {
         for x in 0..m.w {
             let c = m.at(x, y);
+            // Who paints on in an editor needs all 16 pictures of a ground, and not only those that this level shows.
+            if let Some(s) = c.sprite.as_ref().filter(|_| c.auto && !c.kind.marker()).and_then(|s| p.sprite(s)) {
+                let first = t.keys.iter().position(|k| *k == c.key).unwrap_or_else(|| {
+                    for f in 0..s.frames.len() {
+                        let mut i = Image::new(s.w, s.h);
+                        i.grid(p, &s.flat(f), 0, 0, 1);
+                        t.tiles.push(i);
+                        t.kinds.push(c.kind);
+                        t.keys.push(c.key);
+                        t.sides.push(Some(f));
+                    }
+                    t.keys.len() - s.frames.len()
+                });
+                t.cells.push(Some(first + m.frame(x, y, s)));
+                continue;
+            }
             let i = if c.kind.marker() { None } else { tile_image(p, m, x, y) };
             t.cells.push(i.map(|i| {
                 t.tiles.iter().zip(&t.keys).position(|(a, k)| *k == c.key && *a == i).unwrap_or_else(|| {
                     t.tiles.push(i);
                     t.kinds.push(c.kind);
                     t.keys.push(c.key);
+                    t.sides.push(None);
                     t.tiles.len() - 1
                 })
             }));
@@ -94,6 +115,13 @@ pub fn tileset(p: &Project, m: &Map) -> Tileset {
 }
 
 impl Tileset {
+    /// The grounds that are drawn by what is beside them: their characters, in the order of the pictures.
+    pub fn grounds(&self) -> Vec<char> {
+        let mut l: Vec<char> = self.keys.iter().zip(&self.sides).filter(|q| q.1.is_some()).map(|q| *q.0).collect();
+        l.dedup();
+        l
+    }
+
     pub fn image(&self) -> Image {
         let rows = (self.tiles.len() as i32 + self.columns - 1) / self.columns;
         let mut i = Image::new(self.columns * self.size, rows.max(1) * self.size);

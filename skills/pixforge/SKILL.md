@@ -13,7 +13,7 @@ Works through the command line, or through the MCP tools `spec`, `eval`, `lint` 
 3. Run `pixforge eval --strict --json FILE`. Exit code 0: go on. Exit code 3: every finding has a `code`, the exact `frame`, `x` and `y`, and a `fix`.
    Correct those places and run it again. To change a few pixels, add `draw NAME FRAME at X,Y` and only the rows that change.
 4. Look at it: `pixforge render FILE -o sheet.png`, with `--onion` for motion (red was there before, blue comes next) and `--path` for a level with the way through it.
-   `--look` shows each sprite large, as a shape without colours, and at its real size on light and dark ground (MCP: `view` = `look`).
+   `--look` shows each sprite large, as a shape without colours, and at its real size on light and dark ground (MCP: `view` = `look`). `--grid` numbers the pixels, for when you need the place of one.
    One must see what it is from the shape alone, and it must not sink into the ground of the game. Correct that before any detail.
    Numbers cannot say whether a knight looks like a knight. Open the picture, and correct what looks wrong.
 5. Write the files: `pixforge export --strict FILE -o hero.aseprite`, `-o level1.tmj`, `-o level1.ldtk`, `-o atlas.png`, or `-o art/` for everything.
@@ -30,7 +30,9 @@ Works through the command line, or through the MCP tools `spec`, `eval`, `lint` 
 - To draw after a picture, use the skill `pixel-reference`.
 - Exit code 2: the text could not be read. The message has the line and what was expected. With MCP the call fails with the same message.
 - `lint art.aseprite --palette pico8` and `verify-map level.tmj --player "1x2 jump 3 gap 4"` check files that people made. Read-only: do not export over them unless asked.
-- `player` must be what the game really does: `jump` is the highest step in tiles, `gap` the widest hole. Look them up in the game's code, or ask.
+- `player` must be what the game really does: `jump` is the highest step in tiles, `gap` the widest hole, `double` a second jump in the air, `wall` jumps off walls. Look them up in the game's code, or ask.
 - In a level, correct `impossible-gap` and `too-high` first: they name the jumps that are missing on the way to the goal. `soft-lock` is a place where the player can get in, but neither out nor to the goal.
+- A level that must be possible without the double jump: check it with a `player` that has none, or read `needs` in the result.
+- In GitHub Actions `--format github` puts the findings on the lines of the pull request.
 - Do not make the player stronger or remove a goal to make a check pass. Ask the user when the level and the task contradict each other.
 - A warning can be wrong about a style that is meant that way. Say so to the user instead of spoiling the picture.

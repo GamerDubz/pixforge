@@ -85,6 +85,7 @@
   <select id="examples" aria-label="Examples"><option value="">Examples</option><option value="hero">Knight and level</option><option value="slime">Slime from half a drawing</option><option value="broken">Full of mistakes</option></select>
   <label class="file" title=".pix, .aseprite, .png, .tmj or .ldtk">Open file<input id="open" type="file" accept=".pix,.txt,.aseprite,.ase,.png,.tmj,.json,.ldtk"></label>
   <button id="onion" aria-pressed="false" title="Red: only in the frame before. Blue: only in the next one.">Onion skin</button>
+  <button id="grid" aria-pressed="false" title="Every pixel with its number, as x and y in the findings.">Grid</button>
   <select id="save" aria-label="Download"><option value="">Download</option></select>
 </header>
 <main>
@@ -105,7 +106,7 @@
 <script type="module">
 const $ = id => document.getElementById(id);
 const text = $('text');
-let onion = false, marks = {}, file = 'untitled';
+let view = 'sheet', marks = {}, file = 'untitled';
 
 // The worker answers in order; only the newest picture counts.
 const worker = new Worker('./worker.js', { type: 'module' });
@@ -125,7 +126,7 @@ async function run() {
   busy = true;
   $('out').classList.add('stale');
   try {
-    const r = await ask('show', { source: text.value, onion });
+    const r = await ask('show', { source: text.value, view });
     if (!again) await show(r);
   } catch (e) {
     if (!again) fail(e.message);
@@ -197,7 +198,7 @@ async function show({ report: r, ms, motion, levels, sheet }) {
   $('motion').replaceChildren(...moving.map(([m, img]) => el('figure', {}, el('div', {}, img), el('figcaption', {}, m.name))));
   $('motion-box').hidden = !moving.length;
   $('sheet-box').hidden = !sheet;
-  $('sheet-title').textContent = onion ? 'Onion skin' : 'Frames';
+  $('sheet-title').textContent = { sheet: 'Frames', onion: 'Onion skin', grid: 'Grid' }[view];
   marks = {};
   const rows = r.findings.map(f => {
     const [line, column] = where(f), at = [f.sprite || f.map, f.layer, f.frame && `frame ${f.frame}`, `x ${f.x}, y ${f.y}`].filter(Boolean).join(', ');
@@ -257,7 +258,11 @@ text.oninput = () => { number(); soon(); };
 text.onscroll = () => { $('lines').scrollTop = text.scrollTop; };
 const example = async n => load(n, (await (await fetch(`./examples/${n}.pix`)).text()).replaceAll('\r\n', '\n'));
 $('examples').onchange = e => { if (e.target.value) example(e.target.value); e.target.value = ''; };
-$('onion').onclick = () => { onion = !onion; $('onion').setAttribute('aria-pressed', onion); run(); };
+for (const v of ['onion', 'grid']) $(v).onclick = () => {
+  view = view === v ? 'sheet' : v;
+  for (const o of ['onion', 'grid']) $(o).setAttribute('aria-pressed', view === o);
+  run();
+};
 $('save').onchange = async e => {
   const v = e.target.value;
   e.target.value = '';

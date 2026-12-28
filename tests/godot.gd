@@ -40,6 +40,22 @@ func run() -> void:
 		same("shape at %s" % c, d.get_collision_polygons_count(layer), 1)
 		same("one way at %s" % c, d.is_collision_polygon_one_way(layer, 0) if layer == 0 else false, k == "oneway")
 	same("kinds", kinds.keys().size(), 3)
+	# The ground is a terrain. Painting its cells anew must choose the tiles that are there already.
+	var set_ := tiles.tile_set
+	same("terrains", [set_.get_terrain_sets_count(), set_.get_terrain_set_mode(0), set_.get_terrain_name(0, 0)], [1, TileSet.TERRAIN_MODE_MATCH_SIDES, "dirt"])
+	var solid: Array[Vector2i] = []
+	for c in tiles.get_used_cells():
+		if tiles.get_cell_tile_data(c).terrain == 0:
+			solid.append(c)
+	var before := {}
+	for c in solid:
+		before[c] = tiles.get_cell_atlas_coords(c)
+	tiles.set_cells_terrain_connect(solid, 0, 0)
+	var area := Rect2i(1, 1, 22, 8)
+	for c in solid:
+		# At the edge of the map the ground goes on in the picture, which the engine cannot know.
+		if area.has_point(c):
+			same("painted at %s" % c, tiles.get_cell_atlas_coords(c), before[c])
 	# The physics of the engine agree about what is ground and what is not.
 	var space := level.get_world_2d().direct_space_state
 	var hit := func(cell: Vector2i, mask: int) -> bool:

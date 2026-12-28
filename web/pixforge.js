@@ -339,7 +339,7 @@ export function read(name, data) {
 }
 
 /**
- * A PNG to look at. `view` is `sheet`, `look`, `onion` or `map`; `name` is one sprite or map.
+ * A PNG to look at. `view` is `sheet`, `look`, `grid`, `onion` or `map`; `name` is one sprite or map.
  * @param {string} source
  * @param {string} view
  * @param {string | null} [name]

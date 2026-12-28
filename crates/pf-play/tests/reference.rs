@@ -12,7 +12,7 @@ fn map(rows: &[&str], player: Player) -> Map {
 }
 
 fn player(w: u8, h: u8, jump: u8, gap: u8) -> Player {
-    Player { collider_w: w, collider_h: h, jump_height_tiles: jump, max_gap_tiles: gap, drop: false }
+    Player { collider_w: w, collider_h: h, jump_height_tiles: jump, max_gap_tiles: gap, ..Player::default() }
 }
 
 #[test]
@@ -53,7 +53,8 @@ fn a_step_is_as_high_as_it_says() {
     }
 }
 
-type State = (i32, i32, i32);
+/// Place, time, whether the second jump is used up, and the side of the last wall.
+type State = (i32, i32, i32, bool, i32);
 
 /// Written from the rules in words, with every way through a step tried one tile at a time.
 struct Slow<'a> {
@@ -132,36 +133,51 @@ impl Slow<'_> {
         true
     }
 
-    fn next(&self, (x, y, t): State) -> Out {
+    fn next(&self, (x, y, t, used, wall): State) -> Out {
         let mut o = Out::default();
         if t == STAND {
             for a in [x - 1, x + 1] {
                 if self.free(a, y) && self.go(a, y, &mut o) {
-                    o.to.insert((a, y, if self.holds(a, y) || self.climbs(a, y) { STAND } else { EDGE }));
+                    o.to.insert((a, y, if self.holds(a, y) || self.climbs(a, y) { STAND } else { EDGE }, false, 0));
                 }
             }
             if self.climbs(x, y) && self.free(x, y - 1) && self.go(x, y - 1, &mut o) {
-                o.to.insert((x, y - 1, if self.holds(x, y - 1) || self.climbs(x, y - 1) { STAND } else { self.fall }));
+                o.to.insert((x, y - 1, if self.holds(x, y - 1) || self.climbs(x, y - 1) { STAND } else { self.fall }, false, 0));
             }
             if self.climbs(x, y + 1) && self.free(x, y + 1) && self.go(x, y + 1, &mut o) {
-                o.to.insert((x, y + 1, STAND));
+                o.to.insert((x, y + 1, STAND, false, 0));
             }
             let hard = (0..self.m.player.collider_w as i32).any(|a| self.kind(x + a, y + 1) == Kind::Solid)
                 || (0..self.m.player.collider_w as i32)
                     .any(|a| self.kind(x + a, y + 1) == Kind::Ladder && self.kind(x + a, y) != Kind::Ladder);
             if (!self.holds(x, y) || (self.m.player.drop && !hard)) && self.free(x, y + 1) && self.go(x, y + 1, &mut o) {
-                o.to.insert((x, y + 1, self.fall));
+                o.to.insert((x, y + 1, self.fall, false, 0));
             }
             if self.m.player.jump_height_tiles > 0 {
-                self.air(x, y, 0, &mut o);
+                self.air((x, y, 0, false, 0), &[-1, 0, 1], &mut o);
             }
         } else {
-            self.air(x, y, t, &mut o);
+            self.air((x, y, t, used, wall), &[-1, 0, 1], &mut o);
+            let q = self.m.player;
+            if q.jump_height_tiles > 0 {
+                if q.double && !used {
+                    self.air((x, y, 0, true, wall), &[-1, 0, 1], &mut o);
+                }
+                for side in [-1, 1] {
+                    let beside = if side < 0 { x - 1 } else { x + q.collider_w as i32 };
+                    let touches = beside >= 0
+                        && beside < self.m.w
+                        && (0..q.collider_h as i32).any(|b| self.kind(beside, y - b) == Kind::Solid);
+                    if q.wall && wall != side && touches {
+                        self.air((x, y, 0, used, side), &[-side], &mut o);
+                    }
+                }
+            }
         }
         o
     }
 
-    fn air(&self, x: i32, y: i32, t: i32, o: &mut Out) {
+    fn air(&self, (x, y, t, used, wall): State, sides: &[i32], o: &mut Out) {
         let at = if t == EDGE { self.fall } else { t };
         let (a, b) = (self.height(at as f64), self.height(at as f64 + 1.0));
         let half = self.time / 2.0;
@@ -174,15 +190,15 @@ impl Slow<'_> {
         }
         let then = (at + 1).min(self.last);
         if up > 0 && t != 0 {
-            o.to.insert((x, y, self.fall));
+            o.to.insert((x, y, self.fall, used, wall));
             if self.climbs(x, y) {
-                o.to.insert((x, y, STAND));
+                o.to.insert((x, y, STAND, false, 0));
             }
         }
         // All ways through this step: rise, fall, and one move to a side somewhere between.
-        for side in [-1, 0, 1] {
+        for &side in sides {
             for cross in (t == EDGE) as i32..=(up + (up - dy)) {
-                self.way(x, y, up, dy, then, side, cross, o);
+                self.way((x, y, then, used, wall), up, dy, side, cross, o);
                 if side == 0 {
                     break;
                 }
@@ -190,13 +206,12 @@ impl Slow<'_> {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn way(&self, x: i32, y: i32, up: i32, dy: i32, then: i32, side: i32, cross: i32, o: &mut Out) {
+    fn way(&self, (x, y, then, used, wall): State, up: i32, dy: i32, side: i32, cross: i32, o: &mut Out) {
         let (mut x, mut y, mut crossed) = (x, y, side == 0);
         let end = |x: i32, y: i32, t: i32, o: &mut Out| {
-            o.to.insert((x, y, t));
+            o.to.insert((x, y, t, used, wall));
             if self.climbs(x, y) {
-                o.to.insert((x, y, STAND));
+                o.to.insert((x, y, STAND, false, 0));
             }
         };
         for i in 0..=(up + (up - dy)) {
@@ -220,7 +235,7 @@ impl Slow<'_> {
                 // At rest on something: after the rise, or on the way down.
                 if up != dy && self.holds(x, y) {
                     if crossed {
-                        o.to.insert((x, y, STAND));
+                        o.to.insert((x, y, STAND, false, 0));
                     }
                     return;
                 }
@@ -253,7 +268,9 @@ fn walks(s: &Slow, first: State, steps: &[Step]) -> Result<(), String> {
     for q in steps {
         let has = |k: &str| q.hold.iter().any(|h| h == k);
         for to in &q.at {
-            if has("left") as i32 - has("right") as i32 != at.0 - to.0 {
+            // Off a wall the goal can be touched on the way up, before the body is over to the side.
+            let early = has("again") && to.0 == at.0 && s.body(to.0, to.1).contains(&Kind::Goal);
+            if !early && has("left") as i32 - has("right") as i32 != at.0 - to.0 {
                 return Err(format!("{:?} from {at:?} to {to:?}", q.hold));
             }
             if to.1 < at.1 && !has("jump") && !has("up") {
@@ -308,6 +325,49 @@ impl Rng {
     }
 }
 
+fn everywhere(s: &Slow, first: State) -> BTreeMap<State, Out> {
+    let mut all: BTreeMap<State, Out> = BTreeMap::new();
+    let mut todo = vec![first];
+    while let Some(q) = todo.pop() {
+        all.entry(q).or_insert_with(|| {
+            let o = s.next(q);
+            todo.extend(&o.to);
+            o
+        });
+    }
+    all
+}
+
+#[test]
+fn more_jumps_reach_further() {
+    let with = |rows: &[&str], double: bool, wall: bool| {
+        let m = map(rows, Player { double, wall, ..player(1, 1, 3, 4) });
+        let v = verify(&m);
+        if v.solved {
+            let keys = inputs(&m).unwrap();
+            replay(&m, &keys).unwrap();
+            assert_eq!(keys.iter().any(|s| s.hold.contains(&"again".to_string())), !v.needs.is_empty());
+        }
+        (v.solved, v.needs)
+    };
+    // Six high: twice three. Seven is too much.
+    let six = ["....", "...G", "..##", "..##", "..##", "..##", "..##", "@.##", "####"];
+    assert_eq!(with(&six, false, false), (false, vec![]));
+    assert_eq!(with(&six, true, false), (true, vec!["double"]));
+    // A wall on one side helps one time.
+    assert_eq!(with(&six, false, true), (true, vec!["wall"]));
+    let seven = ["....", "...G", "..##", "..##", "..##", "..##", "..##", "..##", "@.##", "####"];
+    assert_eq!(with(&seven, true, false), (false, vec![]));
+    assert_eq!(with(&seven, false, true), (false, vec![]));
+    // Between two walls the player goes up from one to the other.
+    let shaft = ["......", ".....G", "#...##", "#...##", "#...##", "#...##", "#...##", "#...##", "#...##", "#@..##", "######"];
+    assert_eq!(with(&shaft, false, true), (true, vec!["wall"]));
+    assert_eq!(with(&shaft, false, false), (false, vec![]));
+    // The edge of the map is no wall.
+    let edge = [".....", "....G", "...##", "...##", "...##", "...##", "...##", "...##", "...##", "@..##", "#####"];
+    assert_eq!(with(&edge, false, true), (false, vec![]));
+}
+
 #[test]
 fn agrees_with_the_slow_one() {
     let rounds: u32 = std::env::var("ROUNDS").ok().and_then(|s| s.parse().ok()).unwrap_or(2000);
@@ -317,6 +377,9 @@ fn agrees_with_the_slow_one() {
         let (w, h) = (3 + r.below(12) as i32, 3 + r.below(8) as i32);
         let mut p = player(1 + r.below(2) as u8, 1 + r.below(2) as u8, r.below(5) as u8, r.below(6) as u8);
         p.drop = r.below(3) == 0;
+        // Half of the levels are for the plain player.
+        let more = r.below(6);
+        (p.double, p.wall) = (more == 1 || more == 2, more == 2 || more == 3);
         let full = 5 + r.below(35);
         let mut rows: Vec<Vec<char>> = (0..h)
             .map(|y| {
@@ -352,15 +415,20 @@ fn agrees_with_the_slow_one() {
             continue;
         };
         played += 1;
-        let first = (x, at / w, if s.holds(x, at / w) || s.climbs(x, at / w) { STAND } else { s.fall });
-        let mut all: BTreeMap<State, Out> = BTreeMap::new();
-        let mut todo = vec![first];
-        while let Some(q) = todo.pop() {
-            all.entry(q).or_insert_with(|| {
-                let o = s.next(q);
-                todo.extend(&o.to);
-                o
-            });
+        let first = (x, at / w, if s.holds(x, at / w) || s.climbs(x, at / w) { STAND } else { s.fall }, false, 0);
+        let all = everywhere(&s, first);
+        // What the level needs is what it cannot be finished without.
+        for (name, without) in [
+            ("drop", Player { drop: false, ..p }),
+            ("double", Player { double: false, ..p }),
+            ("wall", Player { wall: false, ..p }),
+        ] {
+            let mut m = m.clone();
+            m.player = without;
+            let s = Slow::new(&m);
+            let lost =
+                v.solved && !s.body(first.0, first.1).contains(&Kind::Goal) && !everywhere(&s, first).values().any(|o| o.wins);
+            assert_eq!(v.needs.contains(&name), lost, "needs {name}, {first:?}, way {:?}: {}", v.way, show());
         }
         let wins = all.values().any(|o| o.wins) || s.body(x, at / w).contains(&Kind::Goal);
         assert_eq!(v.solved, wins, "solved: {}", show());

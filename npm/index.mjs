@@ -17,7 +17,7 @@ export const replay = (name, data, inputs, { player, map } = {}) => JSON.parse(w
 export const read = wasm.read;
 /** The real pixels of a PNG that an AI made to look like pixel art, as pix-pipe text. `how` is 'auto' or how many pixels tall the figure is. */
 export const snap = (name, data, how = 'auto', { colors } = {}) => wasm.snap(name, data, String(how), colors);
-/** A PNG to look at. `view` is 'sheet', 'look', 'onion' or 'map'. */
+/** A PNG to look at. `view` is 'sheet', 'look', 'grid', 'onion' or 'map'. */
 export const render = (source, view = 'sheet', { name, scale } = {}) => wasm.render(source, view, name, scale);
 /** A PNG with a sprite next to the PNG that it is meant to look like. */
 export const beside = (source, reference, { sprite, scale } = {}) => wasm.beside(source, reference, sprite, scale);

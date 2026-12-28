@@ -85,6 +85,53 @@ pub fn sheet(p: &Project, sprites: &[&Sprite], found: &[Finding], want: Option<i
     })
 }
 
+/// All frames with a line around every pixel, a stronger one every 8, and the numbers of columns and rows at the edges.
+pub fn grid(p: &Project, sprites: &[&Sprite], want: Option<i32>) -> Result<Image, String> {
+    const PAD: i32 = 12;
+    const HEAD: i32 = 18;
+    const RULE: i32 = 26;
+    let side = sprites.iter().map(|s| s.w.max(s.h)).max().ok_or("there is no sprite to draw")?;
+    // Below 6 the lines hide the pixels.
+    let n = want.unwrap_or((512 / side.max(1)).clamp(6, 20)).clamp(6, 32);
+    let per = |s: &Sprite| (1500 / (s.w * n + RULE + PAD)).max(1).min(s.frames.len() as i32);
+    let rows = |s: &Sprite| (s.frames.len() as i32 + per(s) - 1) / per(s);
+    let label = |s: &Sprite, f: usize| {
+        if s.frames.len() > 1 { format!("{} frame {}", s.name, f + 1) } else { format!("{} {}x{}", s.name, s.w, s.h) }
+    };
+    let w = sprites.iter().map(|s| (per(s) * (s.w * n + RULE + PAD) + PAD).max(font::width(&label(s, 0), 2) + 2 * PAD)).max();
+    let h = sprites.iter().map(|s| rows(s) * (s.h * n + HEAD + RULE)).sum::<i32>() + PAD;
+    let mut i = new(w.unwrap_or(0), h)?;
+    let mut top = PAD;
+    for s in sprites {
+        for f in 0..s.frames.len() {
+            let x = PAD + f as i32 % per(s) * (s.w * n + RULE + PAD) + RULE;
+            let y = top + f as i32 / per(s) * (s.h * n + HEAD + RULE);
+            font::text(&mut i, x, y, 2, &label(s, f), INK);
+            let y = y + HEAD + 12;
+            board(&mut i, x, y, s.w, s.h, n);
+            i.grid(p, &s.flat(f), x, y, n);
+            // The lines have to be seen on dark and on light pixels.
+            let line = |k: i32| if k % 8 == 0 { BLUE } else { [150, 156, 166, 255] };
+            (0..=s.w).for_each(|k| i.fill(x + k * n, y, 1, s.h * n + 1, line(k)));
+            (0..=s.h).filter(|k| k % 8 != 0).for_each(|k| i.fill(x, y + k * n, s.w * n + 1, 1, line(k)));
+            (0..=s.w).step_by(8).for_each(|k| i.fill(x + k * n, y, 1, s.h * n + 1, BLUE));
+            (0..=s.h).step_by(8).for_each(|k| i.fill(x, y + k * n, s.w * n + 1, 1, BLUE));
+            // Every number where there is room, or every second or fourth.
+            let step = |wide: i32| [1, 2, 4, 8].into_iter().find(|k| k * n >= wide).unwrap_or(16) as usize;
+            for k in (0..s.w).step_by(step(font::width(&(s.w - 1).to_string(), 2) + 3)) {
+                let t = k.to_string();
+                font::text(&mut i, x + k * n + (n - font::width(&t, 2)) / 2 + 1, y - 13, 2, &t, DIM);
+            }
+            for k in (0..s.h).step_by(step(12)) {
+                let t = k.to_string();
+                font::text(&mut i, x - 4 - font::width(&t, 2), y + k * n + (n - 10) / 2 + 1, 2, &t, DIM);
+            }
+        }
+        top += rows(s) * (s.h * n + HEAD + RULE);
+    }
+    Ok(i)
+}
+
 /// Each frame, with red where only the frame before has pixels and blue where only the next one has.
 pub fn onion(p: &Project, sprites: &[&Sprite], want: Option<i32>) -> Result<Image, String> {
     cells(sprites, want, &mut |i, s, f, x, y, n| {
