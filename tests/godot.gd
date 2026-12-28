@@ -22,6 +22,9 @@ func run() -> void:
 
 	var level: Node2D = load("res://art/level1.tscn").instantiate()
 	root.add_child(level)
+	# The tree only takes it in, with its groups and shapes, once the engine runs.
+	for i in 3:
+		await physics_frame
 	var tiles: TileMapLayer = level.get_node("Tiles")
 	same("jump", level.get_meta("player")["jump_height_tiles"], 3)
 	same("map", tiles.get_used_rect().size, Vector2i(24, 7))
@@ -37,8 +40,6 @@ func run() -> void:
 		same("shape at %s" % c, d.get_collision_polygons_count(layer), 1)
 		same("one way at %s" % c, d.is_collision_polygon_one_way(layer, 0) if layer == 0 else false, k == "oneway")
 	same("kinds", kinds.keys().size(), 3)
-	for i in 3:
-		await physics_frame
 	# The physics of the engine agree about what is ground and what is not.
 	var space := level.get_world_2d().direct_space_state
 	var hit := func(cell: Vector2i, mask: int) -> bool:

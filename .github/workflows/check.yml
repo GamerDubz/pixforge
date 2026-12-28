@@ -39,6 +39,7 @@ jobs:
           target/py/bin/python tests/formats.py target/release/pixforge target/ldtk.json
   godot:
     strategy:
+      fail-fast: false
       matrix:
         # The oldest that has what the files use, and the newest.
         version: [4.3, 4.8]
