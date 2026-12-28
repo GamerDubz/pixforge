@@ -17,8 +17,8 @@ It is made for AI agents, which can write characters but cannot use a mouse, for
 
 ## Install
 
-Download the program for Windows, Linux or macOS from the [releases](https://github.com/GamerDubz/pixforge/releases), unpack it and run it.
-Or install it from [crates.io](https://crates.io/crates/pixforge-cli) with Rust 1.90 or newer:
+Download the program for Windows or Linux from the [releases](https://github.com/GamerDubz/pixforge/releases), unpack it and run it.
+Or install it, also on a Mac, from [crates.io](https://crates.io/crates/pixforge-cli) with Rust 1.90 or newer:
 
 ```
 cargo install pixforge-cli
