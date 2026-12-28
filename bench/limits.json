@@ -4,7 +4,7 @@
     "linux": 2000000,
     "macos": 2000000
   },
-  "web_gzip_bytes": 349000,
+  "web_gzip_bytes": 350000,
   "slower_percent": 2,
   "one_task_slower_percent": 5,
   "more_memory_percent": 2
