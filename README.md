@@ -102,6 +102,7 @@ The whole language is one page: `pixforge spec`. Any `.aseprite`, `.png`, `.tmj`
 | clipped, cut-off | the picture falls off its canvas, or is cut straight at the edge |
 | pivot-drift | the feet slide, although the sprite stands |
 | loop-jump, loop-stutter | the last frame does not lead to the first, or is the same |
+| flicker | much of the inside changes in one frame and goes right back, while the outline stays |
 | same-color | two places of the palette hold one colour (only a note) |
 
 | In levels | Meaning |
@@ -117,6 +118,11 @@ Every finding has the layer, the frame, x and y, and what to do. For motion ther
 ![Onion skin of the knight](docs/onion.png)
 
 ![The knight walks](docs/walk.gif)
+
+`--look` shows a sprite the way one has to judge it: large, as a shape without colours, and at its real size and twice that on light, middle and dark
+ground. If the shape says nothing, or the sprite sinks into one of the grounds, more details do not help.
+
+![The sprites of the example, large, as shapes and at their real size](docs/look.png)
 
 **How the player moves:** on whole tiles, with `jump` as the highest step and `gap` as the widest hole. In the air it can steer, turn and stop rising at any
 time. It walks, falls, climbs ladders and stands on one-way platforms. If your game has double jumps, wall jumps, moving platforms or slopes, a level can be possible
@@ -186,7 +192,7 @@ pixforge lint FILE --palette pico8       only sprites, and only these colours
 pixforge lint FILE --style hero.pix      do they look like the sprites in there?
 pixforge verify-map FILE --player "1x2 jump 3 gap 4"
 pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .tres .tscn .pix, or art/ for everything but Godot's
-pixforge render FILE -o sheet.png        a picture of all frames; --onion for motion, --path for a level
+pixforge render FILE -o sheet.png        a picture of all frames; --look to judge a sprite, --onion for motion, --path for a level
 pixforge render FILE --beside REFERENCE.png -o compare.png
 pixforge serve                           the web page, on this computer
 pixforge export AI.png --snap auto -o hero.pix     the real pixels of an AI's picture
@@ -195,8 +201,8 @@ pixforge spec                            the language and the JSON output
 
 **In CI:** `--strict` exits with code 3 when something is wrong, `--json` prints one JSON object. `export --strict` then writes nothing.
 
-**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 630 tokens of
-context, and the language 671 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
+**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 645 tokens of
+context, and the language 673 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
 [skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it, and
 [skills/pixel-reference/SKILL.md](skills/pixel-reference/SKILL.md) how to draw a sprite after a picture, round by round.
 
@@ -212,7 +218,7 @@ program with the WASM. The parts are `pf-core` (the model), `pf-dsl`, `pf-lint`,
 
 ## How well it works
 
-- 28 sprites and 23 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
+- 34 sprites and 23 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
 - A second, slow and simple solver plays random levels. In 20,000 rounds it and the fast one never disagreed about what can be reached or where the player is stuck,
   and the keys for every level that can be finished lead to the goal by the rules of both.
   (`ROUNDS=20000 cargo test --release -p pixforge-play`)
@@ -240,7 +246,7 @@ the browser version, already loaded, in Node 24.
 | Check 100 sprites, 32 x 32, 8 frames each | 125.2 ms | 137.2 ms |
 | Export the example to every format | 48.7 ms | 8.0 ms |
 | Onion skin of 10 sprites | 213.5 ms | 249.5 ms |
-| Size on disk (Windows) | 1.45 MiB | 0.89 MiB, 340 KiB compressed |
+| Size on disk (Windows) | 1.46 MiB | 0.89 MiB, 342 KiB compressed |
 
 The level checker alone, without starting up or reading text:
 
@@ -256,5 +262,5 @@ Run `node bench/bench.mjs` after building. It also checks that no result has cha
 
 ## License
 
-MIT. Reading the pictures of image models follows [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) (MIT, see [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY)). The files in `crates/pf-io/tests/aseprite` come from the tests of Aseprite, under their own [MIT license](crates/pf-io/tests/aseprite/LICENSE). To help, see
+MIT. Reading the pictures of image models follows [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) (MIT, see [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY)). The check for flicker follows [platelet](https://github.com/corasan/platelet) (MIT, same file). The files in `crates/pf-io/tests/aseprite` come from the tests of Aseprite, under their own [MIT license](crates/pf-io/tests/aseprite/LICENSE). To help, see
 [CONTRIBUTING.md](CONTRIBUTING.md).

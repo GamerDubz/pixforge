@@ -82,14 +82,15 @@ pub fn replay(name: &str, data: &[u8], inputs: &str, player: Option<String>, map
     serde_json::to_string(&r).map_err(|e| e.to_string())
 }
 
-/// A PNG to look at. `view` is `sheet`, `onion` or `map`; `name` is one sprite or map.
+/// A PNG to look at. `view` is `sheet`, `look`, `onion` or `map`; `name` is one sprite or map.
 #[wasm_bindgen]
 pub fn render(source: &str, view: &str, name: Option<String>, scale: Option<i32>) -> Result<Vec<u8>, String> {
     let view = match view {
         "sheet" => View::Sheet,
+        "look" => View::Look,
         "onion" => View::Onion,
         "map" => View::Map,
-        v => return Err(format!("`{v}` is not sheet, onion or map")),
+        v => return Err(format!("`{v}` is not sheet, look, onion or map")),
     };
     let (sprite, map) = if view == View::Map { (None, name) } else { (name, None) };
     pf_api::render(&pf_api::text(source)?, view, &Pick { sprite, map, scale, tag: None })?.png()

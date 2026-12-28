@@ -1,0 +1,36 @@
+# A wave of two rows goes down: in every frame other pixels change and go back.
+# want: ok
+palette r=#d04040 b=#4060d0 w=#f4f4f4
+sprite box 8x8
+|........
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|........
+at 1,1
+|bbbbbb
+|bbbbbb
+|rrrrrr
+|rrrrrr
+|rrrrrr
+|rrrrrr
+frame 100
+at 1,1
+|rrrrrr
+|rrrrrr
+|bbbbbb
+|bbbbbb
+|rrrrrr
+|rrrrrr
+frame 100
+at 1,1
+|rrrrrr
+|rrrrrr
+|rrrrrr
+|rrrrrr
+|bbbbbb
+|bbbbbb
+tag flow 1-3

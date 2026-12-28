@@ -30,7 +30,7 @@ The reduced target shows where things are and which colours they have. Do not co
 
 ## 3. When to stop
 
-- Stop when the marks from step 1 can be recognised at the size of the game (`render --scale 1` or `2`), `eval --strict` is clean, and the last round changed only details.
+- Stop when the marks from step 1 can be recognised at the size of the game (`render --look`, which also shows its shape), `eval --strict` is clean, and the last round changed only details.
 - Stop after 8 rounds in any case, or when the user's time is up, and say what still differs. If a round makes it worse, go back to the one before.
 - If a finding contradicts the target, for example a dithered edge, keep what the target shows and tell the user.
 

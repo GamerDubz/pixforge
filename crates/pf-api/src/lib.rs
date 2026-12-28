@@ -281,6 +281,8 @@ pub enum View {
     /// All frames, with what was found.
     Sheet,
     Onion,
+    /// The first frame large, as a shape, and at its real size on light and dark ground.
+    Look,
     /// The map with the way to the goal.
     Map,
 }
@@ -291,6 +293,13 @@ pub fn render(p: &Project, v: View, k: &Pick) -> Result<Image, String> {
             let l = many(p, k)?;
             let found: Vec<Finding> = l.iter().flat_map(|s| pf_lint::lint(p, s)).collect();
             view::sheet(p, &l, &found, k.scale)
+        }
+        View::Look => {
+            let mut l = many(p, k)?;
+            if l.iter().any(|s| !s.tile) && k.sprite.is_none() {
+                l.retain(|s| !s.tile);
+            }
+            view::look(p, &l, k.scale)
         }
         View::Onion => {
             let moving: Vec<&Sprite> =
@@ -330,7 +339,7 @@ pub type File = (String, Vec<u8>);
 
 /// Everything that has to be written for one name: the file, and those that belong to it.
 ///
-/// `.png` is the atlas with its `.json`; `.sheet.png`, `.onion.png` and `.map.png` are pictures to look at.
+/// `.png` is the atlas with its `.json`; `.sheet.png`, `.look.png`, `.onion.png` and `.map.png` are pictures to look at.
 pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
     let cut = name.rfind(['/', '\\']).map_or(0, |i| i + 1);
     let (dir, file) = name.split_at(cut);
@@ -371,6 +380,9 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
     }
     if ends(".sheet.png") {
         return picture(View::Sheet);
+    }
+    if ends(".look.png") {
+        return picture(View::Look);
     }
     if ends(".onion.png") {
         return picture(View::Onion);

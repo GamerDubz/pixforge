@@ -47,6 +47,7 @@ for (const name of ['hero.tres', 'coin.tres', 'level1.tscn', 'level1.inputs.json
   const l = export_files(text, name);
   for (let i = 0; i < l.length; i++) same(l.name(i), () => readFileSync(dir + l.name(i)), () => l.data(i));
 }
+same('look', () => { native('render', hero, '--look', '-o', 'l.png'); return readFileSync(dir + 'l.png'); }, () => render(text, 'look'));
 same('beside', () => { native('render', hero, '--sprite', 'hero', '--beside', 'all/atlas.png', '-o', 'x.png'); return readFileSync(dir + 'x.png'); }, () => beside(text, readFileSync(dir + 'all/atlas.png'), 'hero'));
 const keys = readFileSync(dir + 'level1.inputs.json', 'utf8');
 same('replay', () => native('verify-map', '--json', '--replay', 'level1.inputs.json', hero), () => replay('hero.pix', Buffer.from(text), keys) + '\n');

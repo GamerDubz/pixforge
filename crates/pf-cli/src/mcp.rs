@@ -23,12 +23,12 @@ const TOOLS: &[Tool] = &[
             ("add", "More pix-pipe to put after the source, such as a correction with `draw`", false),
             (
                 "out",
-                "Files to write, separated by commas: NAME.aseprite .png (atlas) .gif .tmj .ldtk .tres .tscn (Godot) .inputs.json .replay.gif (keys that finish a level) .pix .sheet.png .onion.png .map.png, or FOLDER/ for all",
+                "Files to write, separated by commas: NAME.aseprite .png (atlas) .gif .tmj .ldtk .tres .tscn (Godot) .inputs.json .replay.gif (keys that finish a level) .pix .sheet.png .look.png .onion.png .map.png, or FOLDER/ for all",
                 false,
             ),
             (
                 "view",
-                "sheet, onion or map: also return this picture. Or the path of a reference .png, to see a sprite beside it",
+                "sheet, look (large, as a shape, at real size), onion or map: also return this picture. Or the path of a reference .png, to see a sprite beside it",
                 false,
             ),
             ("sprite", "Which one, for a reference", false),
@@ -101,9 +101,10 @@ fn eval(a: &Value) -> Result<Vec<Content>, String> {
         _ if beside => None,
         "" => None,
         "sheet" => Some(View::Sheet),
+        "look" => Some(View::Look),
         "onion" => Some(View::Onion),
         "map" => Some(View::Map),
-        v => return Err(format!("`view` is sheet, onion or map, not `{v}`")),
+        v => return Err(format!("`view` is sheet, look, onion or map, not `{v}`")),
     };
     let r = check(&p, What::All);
     let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;

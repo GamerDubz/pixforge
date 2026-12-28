@@ -393,6 +393,7 @@ fn motion(s: &Sprite) -> Vec<Finding> {
                 }
             }
         }
+        out.extend(flicker(s, t, &flat));
         // How well the end leads back to the start.
         if !t.once && t.play != Play::Pingpong && frames.len() >= 3 {
             let (a, b) = (t.from, t.to);
@@ -425,6 +426,56 @@ fn motion(s: &Sprite) -> Vec<Finding> {
     let mut seen: BTreeSet<(&str, Option<usize>)> = BTreeSet::new();
     out.retain(|f| seen.insert((f.code, f.frame)));
     out
+}
+
+/// One frame in which much of the inside changes and goes right back, while the outline stays: a slip, as when a
+/// frame was shaded in another way. A blink is smaller, water changes in every frame, and what is held long is meant.
+fn flicker(s: &Sprite, t: &Tag, flat: &[Grid]) -> Option<Finding> {
+    let n = t.to + 1 - t.from;
+    if n < 3 || t.once {
+        return None;
+    }
+    // The frame before, this one and the next.
+    let three = |i: usize| [i + n - 1, i, i + 1].map(|i| &flat[t.from + i % n]);
+    let (mut worst, mut second, mut place) = (0, 0, 0);
+    for i in 0..n {
+        // Where the frames turn round, everything goes back.
+        if t.play == Play::Pingpong && (i == 0 || i + 1 == n) {
+            continue;
+        }
+        let [a, b, c] = three(i);
+        let mut back = 0;
+        for ((a, b), c) in a.data.iter().zip(&b.data).zip(&c.data) {
+            back += (a == c && a != b && *a != 0 && *b != 0) as usize;
+        }
+        if back > worst {
+            (worst, second, place) = (back, worst, i);
+        } else {
+            second = second.max(back);
+        }
+    }
+    let f = t.from + place;
+    if worst < 8 || second * 2 > worst || s.frames[f].ms >= 250 {
+        return None;
+    }
+    let [a, b, c] = three(place);
+    let (mut at, mut area, mut edge) = (vec![], 0, 0);
+    for (x, y, v) in b.points() {
+        let (a, c) = (a.get(x, y), c.get(x, y));
+        area += (a != 0) as usize;
+        edge += ((a == 0) != (v == 0) || (v == 0) != (c == 0)) as usize;
+        if a != 0 && v != 0 && a != v && a == c {
+            at.push((x, y));
+        }
+    }
+    if worst * 100 <= area * 14 || edge * 25 > area {
+        return None;
+    }
+    let m = format!("`{}` flickers: {worst} pixels change in this frame only and go right back", t.name);
+    let fix = "give them the colours of the frames around it, or let the change last for more than one frame";
+    let mut q = Finding::new("flicker", Level::Warning, m, fix).points(at);
+    q.frame = Some(f + 1);
+    Some(q)
 }
 
 /// Two colours in use that nobody can tell apart.

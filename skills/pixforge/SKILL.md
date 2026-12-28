@@ -13,6 +13,8 @@ Works through the command line, or through the MCP tools `spec`, `eval`, `lint` 
 3. Run `pixforge eval --strict --json FILE`. Exit code 0: go on. Exit code 3: every finding has a `code`, the exact `frame`, `x` and `y`, and a `fix`.
    Correct those places and run it again. To change a few pixels, add `draw NAME FRAME at X,Y` and only the rows that change.
 4. Look at it: `pixforge render FILE -o sheet.png`, with `--onion` for motion (red was there before, blue comes next) and `--path` for a level with the way through it.
+   `--look` shows each sprite large, as a shape without colours, and at its real size on light and dark ground (MCP: `view` = `look`).
+   One must see what it is from the shape alone, and it must not sink into the ground of the game. Correct that before any detail.
    Numbers cannot say whether a knight looks like a knight. Open the picture, and correct what looks wrong.
 5. Write the files: `pixforge export --strict FILE -o hero.aseprite`, `-o level1.tmj`, `-o level1.ldtk`, `-o atlas.png`, or `-o art/` for everything.
    For Godot: `-o hero.tres` and `-o level1.tscn`. With an error nothing is written.

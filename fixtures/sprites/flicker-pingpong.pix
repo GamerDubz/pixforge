@@ -1,0 +1,20 @@
+# The stripe comes in the last frame, where the frames turn round: everything goes back there.
+# want: ok
+palette r=#d04040 b=#4060d0 w=#f4f4f4
+sprite box 8x8
+|........
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|........
+frame 100
+at 2,1
+|wrrr
+frame 100
+at 1,3
+|bbbbbb
+|bbbbbb
+tag pulse 1-3 pingpong

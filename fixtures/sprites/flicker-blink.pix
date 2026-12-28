@@ -1,0 +1,29 @@
+# Two eyes of 2 pixels close for one frame: that is a blink.
+# want: ok
+palette r=#d04040 b=#4060d0 w=#f4f4f4
+sprite box 8x8
+|........
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|........
+at 2,3
+|b  b
+|b  b
+frame 100
+at 2,3
+|r  r
+|r  r
+frame 100
+at 2,3
+|b  b
+|b  b
+at 2,1
+|wrrr
+frame 100
+at 2,1
+|rwrr
+tag idle 1-4

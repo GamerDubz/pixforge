@@ -52,6 +52,7 @@ for (const c of [now, before]) {
   assert.equal((await json('verify_map', { source: 'target/mcp/level1.tmj', player: '1x1 jump 1 gap 1' })).maps[0].solved, false);
   await call('eval', { source: text, out: 'target/mcp/ref.sheet.png' });
   assert.equal((await call('eval', { source: text, view: 'target/mcp/ref.sheet.png', sprite: 'coin' })).all[1].mimeType, 'image/png');
+  assert.equal((await call('eval', { source: text, view: 'look' })).all[1].mimeType, 'image/png');
   rmSync(dir + 'ref.sheet.png');
   await call('eval', { source: text, out: 'target/mcp/level1.inputs.json' });
   const keys = readFileSync(dir + 'level1.inputs.json', 'utf8');

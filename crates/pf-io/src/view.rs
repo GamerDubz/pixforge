@@ -115,6 +115,61 @@ pub fn onion(p: &Project, sprites: &[&Sprite], want: Option<i32>) -> Result<Imag
     })
 }
 
+/// The first frame of each sprite as one has to judge it: large, as a shape without colours, and at its real size and
+/// twice that on light, middle and dark ground.
+pub fn look(p: &Project, sprites: &[&Sprite], want: Option<i32>) -> Result<Image, String> {
+    const PAD: i32 = 12;
+    const HEAD: i32 = 22;
+    const GROUNDS: [Rgba; 3] = [[240, 240, 236, 255], [128, 132, 138, 255], [28, 30, 40, 255]];
+    let side = sprites.iter().map(|s| s.w.max(s.h)).max().ok_or("there is no sprite to draw")?;
+    let n = scale(want, side);
+    // Measures first, and draws the second time.
+    let mut i = Image::new(1, 1);
+    let mut size = (0, 0);
+    for draw in [false, true] {
+        if draw {
+            i = new(size.0, size.1)?;
+        }
+        let mut y = PAD;
+        for s in sprites {
+            let (g, w, h) = (s.flat(0), s.w * n, s.h * n);
+            let label = format!("{} {}x{}", s.name, s.w, s.h);
+            let end = PAD + font::width(&label, 2);
+            font::text(&mut i, PAD, y, 2, &label, INK);
+            y += HEAD - 4;
+            let shape = PAD + w + PAD;
+            if draw {
+                board(&mut i, PAD, y, s.w, s.h, n);
+                i.grid(p, &g, PAD, y, n);
+                for (a, b, v) in g.points() {
+                    if v != 0 {
+                        i.fill(shape + a * n, y + b * n, n, n, INK);
+                    }
+                }
+                i.frame(shape, y, w, h, 1, BOARD[1]);
+            }
+            // A ground holds both sizes, with 4 pixels around each. They stand on top of each other, or next to each
+            // other when that would be higher than the sprite.
+            let (gw, gh) = (3 * s.w + 12, 2 * s.h + 8);
+            let (dx, dy) = if 3 * gh > h { (gw, 0) } else { (0, gh) };
+            let mut x = shape + w + PAD;
+            let mut z = y;
+            size.0 = size.0.max(end + PAD).max(x + gw + 2 * dx + PAD);
+            if draw {
+                for c in GROUNDS {
+                    i.fill(x, z, gw, gh, c);
+                    i.grid(p, &g, x + 4, z + gh - 4 - s.h, 1);
+                    i.grid(p, &g, x + 8 + s.w, z + 4, 2);
+                    (x, z) = (x + dx, z + dy);
+                }
+            }
+            y += h.max(gh) + HEAD;
+        }
+        size.1 = y;
+    }
+    Ok(i)
+}
+
 /// Three pictures at one size: the reference, the reference in as many pixels as the sprite has, and the sprite.
 pub fn beside(p: &Project, s: &Sprite, reference: &Image, want: Option<i32>) -> Result<Image, String> {
     const PAD: i32 = 12;

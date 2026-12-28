@@ -1,0 +1,26 @@
+# Two rows, 12 of 36 pixels, are blue in frame 2 only. A white spot moves along the top so that no frame is the same.
+# want: flicker box 2 1,3
+palette r=#d04040 b=#4060d0 w=#f4f4f4
+sprite box 8x8
+|........
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|.rrrrrr.
+|........
+frame 100
+at 1,3
+|bbbbbb
+|bbbbbb
+frame 100
+at 1,3
+|rrrrrr
+|rrrrrr
+at 2,1
+|wrrr
+frame 100
+at 2,1
+|rwrr
+tag idle 1-4

@@ -29,5 +29,5 @@ tile o item coin                   kinds: air . solid # oneway = hazard ^ ladder
 Results: {ok, sprites:[...], maps:[{map, solved, jumps, path:[[x,y]], reached, places}], replay, findings:[{code, level:error|warning|info, sprite|map, layer, frame, x, y, at:[[x,y]], message, fix}], notes:[what reading the file left out, and the style]}
 x, y from 0; frames from 1. ok is false after an error, and after a warning about a sprite; --strict then exits 3.
 NAME.inputs.json is {map, steps:[{hold:[left right up down jump drop], at:[[x,y] after each tick]}]}: the keys that finish the level.
-Sprite codes: clipped off-palette stray-alpha double-pixel jaggy orphan-pixel cut-off pivot-drift loop-jump loop-stutter same-color; with a style: style-outline style-color style-light style-count style-size
+Sprite codes: clipped off-palette stray-alpha double-pixel jaggy orphan-pixel cut-off pivot-drift loop-jump loop-stutter flicker same-color; with a style: style-outline style-color style-light style-count style-size
 Map codes: no-spawn no-goal goal-unreachable impossible-gap too-high soft-lock dead-end item-unreachable unreachable-platform
