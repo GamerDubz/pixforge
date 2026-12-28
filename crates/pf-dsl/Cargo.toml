@@ -1,10 +1,14 @@
 [package]
-name = "pf-dsl"
+name = "pixforge-dsl"
 description = "pix-pipe, the language of pixforge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 repository.workspace = true
+
+[lib]
+name = "pf_dsl"
 
 [dependencies]
 pf-core.workspace = true

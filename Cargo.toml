@@ -1,5 +1,32 @@
+[package]
+name = "pixforge-cli"
+description = "Pixel art and tilemaps from text: checks the craft, proves that levels can be finished, writes Aseprite, Tiled and LDtk files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+keywords = ["pixel-art", "aseprite", "tilemap", "gamedev", "mcp"]
+categories = ["command-line-utilities"]
+# The program is in crates/pf-cli/src. Its package is up here so that it can hold the page in web/.
+include = ["/crates/pf-cli/src", "/web/index.html", "/web/worker.js", "/web/pixforge.js", "/web/pixforge_bg.wasm.gz", "/examples/*.pix", "/LICENSE"]
+autobins = false
+autotests = false
+autoexamples = false
+
+[[bin]]
+name = "pixforge"
+path = "crates/pf-cli/src/main.rs"
+
+[dependencies]
+pf-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+pico-args = "0.5"
+
 [workspace]
-members = ["crates/*"]
+members = ["crates/pf-core", "crates/pf-dsl", "crates/pf-lint", "crates/pf-play", "crates/pf-io", "crates/pf-api", "crates/pf-wasm"]
+default-members = [".", "crates/pf-core", "crates/pf-dsl", "crates/pf-lint", "crates/pf-play", "crates/pf-io", "crates/pf-api", "crates/pf-wasm"]
 resolver = "3"
 
 [workspace.package]
@@ -10,12 +37,12 @@ rust-version = "1.90"
 repository = "https://github.com/GamerDubz/pixforge"
 
 [workspace.dependencies]
-pf-core = { path = "crates/pf-core" }
-pf-dsl = { path = "crates/pf-dsl" }
-pf-lint = { path = "crates/pf-lint" }
-pf-play = { path = "crates/pf-play" }
-pf-io = { path = "crates/pf-io" }
-pf-api = { path = "crates/pf-api" }
+pf-core = { package = "pixforge-core", version = "=1.0.0", path = "crates/pf-core" }
+pf-dsl = { package = "pixforge-dsl", version = "=1.0.0", path = "crates/pf-dsl" }
+pf-lint = { package = "pixforge-lint", version = "=1.0.0", path = "crates/pf-lint" }
+pf-play = { package = "pixforge-play", version = "=1.0.0", path = "crates/pf-play" }
+pf-io = { package = "pixforge-io", version = "=1.0.0", path = "crates/pf-io" }
+pf-api = { package = "pixforge-api", version = "=1.0.0", path = "crates/pf-api" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -30,5 +57,5 @@ strip = true
 opt-level = 1
 
 # The level checker is worth the few extra bytes.
-[profile.release.package.pf-play]
+[profile.release.package.pixforge-play]
 opt-level = 3

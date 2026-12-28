@@ -10,4 +10,4 @@ To use pixforge, read [skills/pixforge/SKILL.md](skills/pixforge/SKILL.md). To c
 - `pf-cli` is the command line, web server (`http.rs`) and MCP server (`mcp.rs`, `rpc.rs`). `pf-wasm` is the browser version, `npm/` the package around it, `web/index.html` and `web/worker.js` the page.
 - A fixture in `fixtures/` is a pix-pipe file with one `# want: ...` line for every finding, or `# want: ok`. `crates/pf-api/tests/fixtures.rs` reads them. Work the answer out by hand; never copy what the program prints.
 - After a change: `bash build.sh`, `cargo fmt`, `cargo test`, `cargo clippy --all-targets --workspace -- -D warnings`, `node tests/web.mjs`, `bash tests/npm.sh`, `node bench/bench.mjs`; for the MCP server also `npm ci --prefix tests && node tests/mcp.mjs`; for a file format also `tests/formats.py`.
-- A change to `pf-play` also needs `ROUNDS=20000 cargo test --release -p pf-play`.
+- A change to `pf-play` also needs `ROUNDS=20000 cargo test --release -p pixforge-play`.

@@ -8,5 +8,5 @@ wasm-bindgen --target web --no-typescript --out-dir web --out-name pixforge targ
 gzip -9 -n -c web/pixforge_bg.wasm > web/pixforge_bg.wasm.gz
 # The page finds its examples next to it on any web server.
 mkdir -p web/examples && cp examples/*.pix web/examples/
-cargo build -q --release -p pixforge
+cargo build -q --release -p pixforge-cli
 ls -l web/pixforge_bg.wasm target/release/pixforge* | grep -E "wasm$|exe$|pixforge$" | awk '{print $5, $NF}'

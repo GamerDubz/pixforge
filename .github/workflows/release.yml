@@ -23,7 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
-      - run: cargo build --release --locked -p pixforge --target ${{ matrix.target }}
+      - name: The tag must be the version in Cargo.toml
+        run: '[ "v$(cargo pkgid | sed "s/.*[#@]//")" = "$GITHUB_REF_NAME" ]'
+      - run: cargo build --release --locked -p pixforge-cli --target ${{ matrix.target }}
       - run: bash tests/size.sh target/${{ matrix.target }}/release 2000000
       - run: target/${{ matrix.target }}/release/pixforge eval --strict examples/hero.pix
       - name: Pack and upload
@@ -43,3 +45,18 @@ jobs:
         run: |
           (cd npm && npm pack) && mv npm/pixforge-*.tgz pixforge-npm.tgz
           gh release upload "$GITHUB_REF_NAME" pixforge-npm.tgz --clobber
+  # crates.io knows this workflow (trusted publishing), so there is no token to keep.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish --workspace --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

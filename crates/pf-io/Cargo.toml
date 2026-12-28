@@ -1,10 +1,15 @@
 [package]
-name = "pf-io"
+name = "pixforge-io"
 description = "Aseprite, Tiled, LDtk, PNG and GIF files for pixforge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 repository.workspace = true
+exclude = ["tests", "examples"]
+
+[lib]
+name = "pf_io"
 
 [dependencies]
 pf-core.workspace = true

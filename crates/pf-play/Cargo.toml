@@ -1,10 +1,15 @@
 [package]
-name = "pf-play"
+name = "pixforge-play"
 description = "Proves that a platformer level can be finished"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 repository.workspace = true
+exclude = ["tests", "examples"]
+
+[lib]
+name = "pf_play"
 
 [dependencies]
 pf-core.workspace = true

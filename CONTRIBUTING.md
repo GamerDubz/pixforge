@@ -24,4 +24,14 @@ node bench/bench.mjs                            # speed, and whether any result 
 - `web/pixforge.js`, `web/pixforge_bg.wasm`, `web/pixforge_bg.wasm.gz` and `web/examples` are part of the repository, so that `cargo install` works. Commit them when `build.sh` changes them.
 - `AGENTS.md` says which source file does what.
 
+## Releasing
+
+Raise the version in `Cargo.toml` (under `workspace.package`, and the `=` versions of our own crates under `workspace.dependencies`) and in `npm/package.json`, run `bash build.sh`, commit, and push a tag with the same version:
+
+```
+git tag v1.0.1 && git push origin master v1.0.1
+```
+
+GitHub then builds the downloads and, when all of them are built, publishes on crates.io.
+
 By contributing you agree that your work is under the MIT license.

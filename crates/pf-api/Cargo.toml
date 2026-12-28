@@ -1,10 +1,15 @@
 [package]
-name = "pf-api"
+name = "pixforge-api"
 description = "What the command line, the MCP server and the web page of pixforge have in common"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 repository.workspace = true
+exclude = ["tests", "examples"]
+
+[lib]
+name = "pf_api"
 
 [dependencies]
 pf-core.workspace = true

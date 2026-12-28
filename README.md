@@ -18,10 +18,10 @@ It is made for AI agents, which can write characters but cannot use a mouse, for
 ## Install
 
 Download the program for Windows, Linux or macOS from the [releases](https://github.com/GamerDubz/pixforge/releases), unpack it and run it.
-Or build it with Rust 1.90 or newer:
+Or install it from [crates.io](https://crates.io/crates/pixforge-cli) with Rust 1.90 or newer:
 
 ```
-cargo install --git https://github.com/GamerDubz/pixforge pixforge
+cargo install pixforge-cli
 ```
 
 Or run the WASM version with Node 20 or newer, without installing anything:
@@ -153,7 +153,7 @@ program with the WASM. The parts are `pf-core` (the model), `pf-dsl`, `pf-lint`,
 
 - 28 sprites and 23 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
 - A second, slow and simple solver plays random levels. In 20,000 rounds it and the fast one never disagreed about what can be reached or where the player is stuck.
-  (`ROUNDS=20000 cargo test --release -p pf-play`)
+  (`ROUNDS=20000 cargo test --release -p pixforge-play`)
 - 19 files from Aseprite's own tests are read the same as by another reader, [asefile](https://crates.io/crates/asefile), and 300 random sprites come back unchanged from
   `.aseprite` and from text.
 - The written files are read by other programs: maps by pytiled-parser, `.ldtk` against the official JSON schema, pictures by Pillow (`tests/formats.py`).

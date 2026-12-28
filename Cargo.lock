@@ -184,67 +184,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "pf-api"
-version = "1.0.0"
-dependencies = [
- "pf-core",
- "pf-dsl",
- "pf-io",
- "pf-lint",
- "pf-play",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pf-core"
-version = "1.0.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "pf-dsl"
-version = "1.0.0"
-dependencies = [
- "pf-core",
-]
-
-[[package]]
-name = "pf-io"
-version = "1.0.0"
-dependencies = [
- "asefile",
- "aseprite-io",
- "gif",
- "pf-core",
- "pf-dsl",
- "png",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pf-lint"
-version = "1.0.0"
-dependencies = [
- "pf-core",
-]
-
-[[package]]
-name = "pf-play"
-version = "1.0.0"
-dependencies = [
- "pf-core",
- "pf-dsl",
- "serde",
-]
-
-[[package]]
 name = "pf-wasm"
 version = "1.0.0"
 dependencies = [
- "pf-api",
+ "pixforge-api",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -257,13 +200,70 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
 
 [[package]]
-name = "pixforge"
+name = "pixforge-api"
 version = "1.0.0"
 dependencies = [
- "pf-api",
- "pico-args",
+ "pixforge-core",
+ "pixforge-dsl",
+ "pixforge-io",
+ "pixforge-lint",
+ "pixforge-play",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "pixforge-cli"
+version = "1.0.0"
+dependencies = [
+ "pico-args",
+ "pixforge-api",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "pixforge-core"
+version = "1.0.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "pixforge-dsl"
+version = "1.0.0"
+dependencies = [
+ "pixforge-core",
+]
+
+[[package]]
+name = "pixforge-io"
+version = "1.0.0"
+dependencies = [
+ "asefile",
+ "aseprite-io",
+ "gif",
+ "pixforge-core",
+ "pixforge-dsl",
+ "png",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "pixforge-lint"
+version = "1.0.0"
+dependencies = [
+ "pixforge-core",
+]
+
+[[package]]
+name = "pixforge-play"
+version = "1.0.0"
+dependencies = [
+ "pixforge-core",
+ "pixforge-dsl",
+ "serde",
 ]
 
 [[package]]
