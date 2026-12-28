@@ -20,6 +20,8 @@ Works through the command line, or through the MCP tools `spec`, `eval`, `lint` 
    For Godot: `-o hero.tres` and `-o level1.tscn`. With an error nothing is written.
 6. To show or test how a level is finished: `-o level1.inputs.json` has the keys to hold and the place after each tick, `-o level1.replay.gif` is a film of it.
    `verify-map FILE --replay level1.inputs.json` plays the keys again.
+7. When the game has lights (torches, caves, day and night), add `--normals` to the export (MCP: `normals` = `yes`): each picture gets a normal map, and the Godot files use it.
+   It follows the shapes, layers and ramps, not the painted light. Shade such sprites little, or the painted light and that of the game disagree.
 
 - A picture by an image model that looks like pixel art: `pixforge export AI.png --snap auto -o hero.pix` reads its real pixels (MCP: `eval` with `snap`).
   Open the result next to the picture. If it looks squashed or too fine, give the height of the figure, such as `--snap 48`. Without a grid it says so: then draw it.

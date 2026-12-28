@@ -213,13 +213,15 @@ export function check_file(name, data, what, player, like_name, like) {
 
 /**
  * Everything that belongs to one file name, as `pixforge export -o NAME` writes it. A name that ends in `/` gives all files.
+ * With `normals` also a normal map for each picture that a game shows.
  * @param {string} source
  * @param {string} name
  * @param {string | null} [sprite]
  * @param {string | null} [map]
+ * @param {boolean | null} [normals]
  * @returns {Files}
  */
-export function export_files(source, name, sprite, map) {
+export function export_files(source, name, sprite, map, normals) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
@@ -239,7 +241,7 @@ export function export_files(source, name, sprite, map) {
             if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
             throw e;
         }
-        wasm.export_files(retptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        wasm.export_files(retptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(normals) ? 0xFFFFFF : normals ? 1 : 0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);

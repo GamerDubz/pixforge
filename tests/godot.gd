@@ -53,5 +53,15 @@ func run() -> void:
 			same("ground at %s" % c, hit.call(c, 1), k == "solid")
 			same("hazard at %s" % c, hit.call(c, 2), k == "hazard")
 	same("air", hit.call(Vector2i(0, 0), 3), false)
+	# With normal maps every picture is a texture for lights, of the same size.
+	var lit: SpriteFrames = load("res://lit/hero.tres")
+	var scene: Node2D = load("res://lit/level1.tscn").instantiate()
+	var ground: TileSetAtlasSource = scene.get_node("Tiles").tile_set.get_source(0)
+	var coin: SpriteFrames = scene.get_node("Item/Picture").sprite_frames
+	for t in [lit.get_frame_texture("walk", 0).atlas, ground.texture, coin.get_frame_texture("spin", 0).atlas]:
+		same("lit", t is CanvasTexture, true)
+		same("size of normals", t.normal_texture.get_size(), t.diffuse_texture.get_size())
+	same("lit frame", lit.get_frame_texture("walk", 0).get_size(), Vector2(16, 17))
+	scene.free()
 	print("Godot ", Engine.get_version_info().string, ": ", "the files are right" if bad == 0 else "%d mistakes" % bad)
 	quit(1 if bad else 0)

@@ -1,6 +1,6 @@
 //! Resources for Godot 4.3 and later as text: a sprite with its animations, and a level with its collision shapes.
 //! The pictures are named without a folder, which Godot looks up next to the resource.
-use crate::{atlas::pack, image::Image, tileset, view::order};
+use crate::{atlas::pack, image::Image, normal, tileset, view::order};
 use pf_core::*;
 use std::fmt::Write;
 
@@ -11,10 +11,32 @@ fn vector(v: (i32, i32)) -> String {
     format!("Vector2i({}, {})", v.0, v.1)
 }
 
+/// What the text refers to, and the pictures with their names.
+pub type Files = (String, Vec<(String, Image)>);
+
+/// Declares a picture as `id`, with its normal map if it has one. Gives the files, and the texture to use.
+fn picture(
+    o: &mut (String, String),
+    id: &str,
+    file: &str,
+    picture: Image,
+    normals: Option<Image>,
+) -> (Vec<(String, Image)>, String) {
+    let _ = writeln!(o.0, "[ext_resource type=\"Texture2D\" path=\"{file}\" id=\"{id}\"]");
+    let mut files = vec![(file.to_string(), picture)];
+    let Some(n) = normals else { return (files, format!("ExtResource(\"{id}\")")) };
+    let name = normal::name(file);
+    let _ = writeln!(o.0, "[ext_resource type=\"Texture2D\" path=\"{name}\" id=\"{id}_normals\"]");
+    let _ = write!(o.1, "[sub_resource type=\"CanvasTexture\" id=\"{id}_lit\"]\ndiffuse_texture = ExtResource(\"{id}\")\n");
+    let _ = write!(o.1, "normal_texture = ExtResource(\"{id}_normals\")\n\n");
+    files.push((name, n));
+    (files, format!("SubResource(\"{id}_lit\")"))
+}
+
 /// One texture for each frame, under names that begin with `id`.
 fn textures(o: &mut String, picture: &str, id: &str, s: &Sprite, at: &[(i32, i32)]) {
     for (i, (x, y)) in at.iter().enumerate() {
-        let _ = write!(o, "[sub_resource type=\"AtlasTexture\" id=\"{id}_{i}\"]\natlas = ExtResource(\"{picture}\")\n");
+        let _ = write!(o, "[sub_resource type=\"AtlasTexture\" id=\"{id}_{i}\"]\natlas = {picture}\n");
         let _ = write!(o, "region = Rect2({x}, {y}, {}, {})\n\n", s.w, s.h);
     }
 }
@@ -45,19 +67,22 @@ fn animations(o: &mut String, id: &str, s: &Sprite) {
 }
 
 /// `SpriteFrames` for an `AnimatedSprite2D`, and the picture that it refers to as `image`.
-pub fn sprite(p: &Project, s: &Sprite, image: &str) -> Result<(String, Image), String> {
-    let (picture, at) = pack(p, &[s])?;
-    let mut o = format!("[gd_resource type=\"SpriteFrames\" load_steps={} format=3]\n\n", at.len() + 2);
-    let _ = write!(o, "[ext_resource type=\"Texture2D\" path=\"{image}\" id=\"1\"]\n\n");
-    textures(&mut o, "1", "frame", s, &at);
+pub fn sprite(p: &Project, s: &Sprite, image: &str, normals: bool) -> Result<Files, String> {
+    let (i, at) = pack(p, &[s])?;
+    let normals = if normals { Some(normal::packed(p, &[s])?) } else { None };
+    let mut head = Default::default();
+    let (files, texture) = picture(&mut head, "1", image, i, normals);
+    let steps = at.len() + if files.len() > 1 { 4 } else { 2 };
+    let mut o = format!("[gd_resource type=\"SpriteFrames\" load_steps={steps} format=3]\n\n{}\n{}", head.0, head.1);
+    textures(&mut o, &texture, "frame", s, &at);
     o += "[resource]\n";
     animations(&mut o, "frame", s);
-    Ok((o, picture))
+    Ok((o, files))
 }
 
 /// A scene with the tiles, the spawn, the goal and the items. Gives the pictures of the tiles, and of the things if any
 /// has a sprite, which it refers to as `tiles` and `things`.
-pub fn level(p: &Project, m: &Map, tiles: &str, things: &str) -> Result<(String, Image, Option<Image>), String> {
+pub fn level(p: &Project, m: &Map, tiles: &str, things: &str, normals: bool) -> Result<Files, String> {
     let ts = tileset(p, m);
     let n = m.tile as i32;
     let half = n as f64 / 2.0;
@@ -73,16 +98,22 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str) -> Result<(String,
     }
     let packed = if shown.is_empty() { None } else { Some(pack(p, &shown)?) };
 
-    let mut o = format!("[ext_resource type=\"Texture2D\" path=\"{tiles}\" id=\"tiles\"]\n");
-    if packed.is_some() {
-        let _ = writeln!(o, "[ext_resource type=\"Texture2D\" path=\"{things}\" id=\"things\"]");
+    let mut head = Default::default();
+    let (mut files, ground) =
+        picture(&mut head, "tiles", tiles, ts.image(), if normals { Some(normal::tiles(p, m, &ts)) } else { None });
+    let mut things_at = None;
+    if let Some((i, at)) = packed {
+        let n = if normals { Some(normal::packed(p, &shown)?) } else { None };
+        let (l, texture) = picture(&mut head, "things", things, i, n);
+        files.extend(l);
+        things_at = Some((texture, at));
     }
-    o.push('\n');
+    let mut o = format!("{}\n{}", head.0, head.1);
     let mut first = 0;
     for (i, s) in shown.iter().enumerate() {
         let id = format!("thing{i}");
-        if let Some((_, at)) = &packed {
-            textures(&mut o, "things", &id, s, &at[first..first + s.frames.len()]);
+        if let Some((texture, at)) = &things_at {
+            textures(&mut o, texture, &id, s, &at[first..first + s.frames.len()]);
         }
         first += s.frames.len();
         let _ = writeln!(o, "[sub_resource type=\"SpriteFrames\" id=\"{id}\"]");
@@ -90,7 +121,7 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str) -> Result<(String,
         o.push('\n');
     }
     let _ = write!(o, "[sub_resource type=\"RectangleShape2D\" id=\"cell\"]\nsize = Vector2({n}, {n})\n\n");
-    let _ = write!(o, "[sub_resource type=\"TileSetAtlasSource\" id=\"source\"]\ntexture = ExtResource(\"tiles\")\n");
+    let _ = write!(o, "[sub_resource type=\"TileSetAtlasSource\" id=\"source\"]\ntexture = {ground}\n");
     let _ = writeln!(o, "texture_region_size = {}", vector((n, n)));
     for (i, k) in ts.kinds.iter().enumerate() {
         let t = format!("{}:{}/0", i as i32 % ts.columns, i as i32 / ts.columns);
@@ -181,5 +212,5 @@ pub fn level(p: &Project, m: &Map, tiles: &str, things: &str) -> Result<(String,
         }
     }
     let steps = o.matches("_resource type=").count() + 1;
-    Ok((format!("[gd_scene load_steps={steps} format=3]\n\n{o}"), ts.image(), packed.map(|q| q.0)))
+    Ok((format!("[gd_scene load_steps={steps} format=3]\n\n{o}"), files))
 }

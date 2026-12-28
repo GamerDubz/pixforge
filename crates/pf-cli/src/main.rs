@@ -17,7 +17,8 @@ pixforge makes pixel art and tilemaps from text, checks them, and writes files f
                                        --style FILE: do they look like the sprites in there?)
   pixforge verify-map FILE...          can the levels be finished? (--player \"1x2 jump 3 gap 4\")
   pixforge export FILE -o OUT          .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
-                                       .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level)
+                                       .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level); --normals: also
+                                       normal maps, so that lights in the game shade the sprites
   pixforge render FILE -o OUT.png      a picture to look at: all frames; --onion for motion, --path for a level,
                                        --look to judge a sprite: large, as a shape, and at its real size,
                                        --beside REFERENCE.png to compare a sprite with a picture
@@ -79,6 +80,10 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
     let strict = a.contains("--strict");
     let json = a.contains("--json");
     let (onion, path, look) = (a.contains("--onion"), a.contains("--path"), a.contains("--look"));
+    let normals = a.contains("--normals");
+    if normals && cmd != "export" {
+        return Err("--normals goes with export".into());
+    }
     let mut opt = |k: &'static str| a.opt_value_from_str::<_, String>(k).map_err(|e| e.to_string());
     let palette = opt("--palette")?;
     let replay = opt("--replay")?;
@@ -96,7 +101,7 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
     let scale = opt("--scale")?
         .map(|s| s.parse().ok().filter(|n| (1..=32).contains(n)).ok_or("--scale is a number from 1 to 32"))
         .transpose()?;
-    let pick = Pick { sprite: opt("--sprite")?, map: opt("--map")?, tag: opt("--tag")?, scale };
+    let pick = Pick { sprite: opt("--sprite")?, map: opt("--map")?, tag: opt("--tag")?, scale, normals };
     let out = opt("-o")?.or(opt("--out")?);
     let mut rest = vec![];
     for x in a.finish() {

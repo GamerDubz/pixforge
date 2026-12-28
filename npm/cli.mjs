@@ -11,7 +11,7 @@ const HELP = `pixforge ${version()} (Node)
   pixforge lint FILE                 craft mistakes in sprites; --style FILE: do they look like the sprites in there?
   pixforge verify-map FILE           can the levels be finished? (--player "1x2 jump 3 gap 4", --replay FILE.inputs.json)
   pixforge export FILE -o OUT        .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
-                                     .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level)
+                                     .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level); --normals: also normal maps for lights
   pixforge render FILE -o OUT.png    a picture of all frames; --look to judge a sprite, --onion for motion, --path for a level, --beside REFERENCE.png
   pixforge spec                      the pix-pipe language and the JSON output
 
@@ -23,7 +23,7 @@ function main() {
   const { values: o, positionals: [cmd, file, more] } = parseArgs({
     allowPositionals: true,
     options: {
-      strict: { type: 'boolean' }, json: { type: 'boolean' }, onion: { type: 'boolean' }, look: { type: 'boolean' }, path: { type: 'boolean' },
+      strict: { type: 'boolean' }, json: { type: 'boolean' }, onion: { type: 'boolean' }, look: { type: 'boolean' }, path: { type: 'boolean' }, normals: { type: 'boolean' },
       sprite: { type: 'string' }, map: { type: 'string' }, tag: { type: 'string' }, scale: { type: 'string' }, player: { type: 'string' }, replay: { type: 'string' }, beside: { type: 'string' }, snap: { type: 'string' }, style: { type: 'string' }, colors: { type: 'string' },
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'V' }, out: { type: 'string', short: 'o' },
     },
@@ -33,6 +33,7 @@ function main() {
   if (cmd === 'spec') return process.stdout.write(spec());
   const part = { eval: undefined, lint: 'sprites', 'verify-map': 'maps' };
   if (!(cmd in part) && cmd !== 'export' && cmd !== 'render') throw new Error(`unknown command ${cmd}; see pixforge --help`);
+  if (o.normals && cmd !== 'export') throw new Error('--normals goes with export');
   if (!file) throw new Error('which file?');
   if (more) throw new Error('give one file');
   const data = readFileSync(file === '-' ? 0 : file);
@@ -62,11 +63,11 @@ function main() {
     if (!/\.png$/i.test(o.out)) throw new Error('the name must end in .png');
     const view = o.look ? 'look' : o.onion ? 'onion' : o.path ? 'map' : 'sheet';
     files = [{ name: o.out, data: o.beside ? beside(source, readFileSync(o.beside), { sprite: o.sprite, scale }) : render(source, view, { name: view === 'map' ? o.map : o.sprite, scale }) }];
-  } else if (/\.gif$/i.test(o.out) && !/\.replay\.gif$/i.test(o.out) && !o.map) {
+  } else if (/\.gif$/i.test(o.out) && !/\.replay\.gif$/i.test(o.out) && !o.map && !o.normals) {
     files = [{ name: o.out, data: gif(source, { sprite: o.sprite, tag: o.tag, scale }) }];
   } else {
     const folder = !/[\\/]$/.test(o.out) && existsSync(o.out) && statSync(o.out).isDirectory();
-    files = exportFiles(source, folder ? o.out + '/' : o.out, { sprite: o.sprite, map: o.map });
+    files = exportFiles(source, folder ? o.out + '/' : o.out, { sprite: o.sprite, map: o.map, normals: o.normals });
   }
   for (const f of files) {
     mkdirSync(dirname(f.name), { recursive: true });

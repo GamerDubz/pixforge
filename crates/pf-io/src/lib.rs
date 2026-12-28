@@ -9,6 +9,7 @@ pub mod font;
 pub mod godot;
 pub mod image;
 pub mod ldtk;
+pub mod normal;
 pub mod tiled;
 pub mod view;
 
@@ -46,9 +47,8 @@ pub fn tile_image(p: &Project, m: &Map, x: i32, y: i32) -> Option<Image> {
     let t = m.at(x, y);
     let n = m.tile as i32;
     if let Some(s) = t.sprite.as_ref().and_then(|s| p.sprite(s)) {
-        let f = if t.auto { m.mask(x, y).min(s.frames.len() - 1) } else { 0 };
         let mut i = Image::new(s.w, s.h);
-        i.grid(p, &s.flat(f), 0, 0, 1);
+        i.grid(p, &s.flat(m.frame(x, y, s)), 0, 0, 1);
         return Some(i);
     }
     if t.kind == Kind::Air {

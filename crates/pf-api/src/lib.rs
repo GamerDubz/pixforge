@@ -5,7 +5,7 @@
 pub use pf_core as core;
 use pf_core::*;
 pub use pf_dsl::{SPEC, print};
-use pf_io::{ase, atlas, godot, image::Image, ldtk, tiled, view};
+use pf_io::{ase, atlas, godot, image::Image, ldtk, normal, tiled, view};
 pub use pf_play::Step;
 use pf_play::{Verdict, verify};
 use serde::{Deserialize, Serialize};
@@ -230,6 +230,8 @@ pub struct Pick {
     pub map: Option<String>,
     pub tag: Option<String>,
     pub scale: Option<i32>,
+    /// Also a normal map for each picture that a game shows.
+    pub normals: bool,
 }
 
 fn names<'a>(l: impl Iterator<Item = &'a String>) -> String {
@@ -354,6 +356,10 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
     if stem.is_empty() {
         return Err(format!("`{name}` has no name before its ending"));
     }
+    let looks = [".sheet.png", ".look.png", ".onion.png", ".map.png"].iter().any(|e| ends(e));
+    if k.normals && (looks || ![".png", ".tmj", ".ldtk", ".tres", ".tscn"].iter().any(|e| ends(e))) {
+        return Err(format!("`{name}` cannot have normals: they go with .png, .tmj, .ldtk, .tres, .tscn and a folder/"));
+    }
     if ends(".pix") {
         return one(print(p).into_bytes());
     }
@@ -398,28 +404,36 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
             p.sprites.iter().filter(|s| !s.tile || p.sprites.iter().all(|s| s.tile)).collect()
         };
         let (i, j) = atlas::atlas(p, &l, file)?;
-        return Ok(vec![(name.into(), i.png()?), (format!("{base}.json"), j.into_bytes())]);
+        let mut o = vec![(name.into(), i.png()?), (format!("{base}.json"), j.into_bytes())];
+        if k.normals {
+            o.push((normal::name(&format!("{base}.png")), normal::packed(p, &l)?.png()?));
+        }
+        return Ok(o);
     }
     if ends(".tmj") || ends(".ldtk") {
         let m = map(p, k, stem)?;
         let tiles = format!("{base}-tiles.png");
         let short = &tiles[cut..];
         let (j, i) = if ends(".tmj") { tiled::write(p, m, short)? } else { ldtk::write(p, m, short)? };
-        return Ok(vec![(name.into(), j.into_bytes()), (tiles, i.png()?)]);
+        let mut o = vec![(name.into(), j.into_bytes()), (tiles.clone(), i.png()?)];
+        if k.normals {
+            o.push((normal::name(&tiles), normal::tiles(p, m, &pf_io::tileset(p, m)).png()?));
+        }
+        return Ok(o);
     }
+    let godot = |(text, pictures): godot::Files| {
+        let mut o = vec![(name.to_string(), text.into_bytes())];
+        for (n, i) in pictures {
+            o.push((format!("{dir}{n}"), i.png()?));
+        }
+        Ok(o)
+    };
     if ends(".tres") {
-        let frames = format!("{base}-frames.png");
-        let (t, i) = godot::sprite(p, sprite(p, k, stem)?, &frames[cut..])?;
-        return Ok(vec![(name.into(), t.into_bytes()), (frames, i.png()?)]);
+        return godot(godot::sprite(p, sprite(p, k, stem)?, &format!("{}-frames.png", &base[cut..]), k.normals)?);
     }
     if ends(".tscn") {
-        let (tiles, things) = (format!("{base}-tiles.png"), format!("{base}-things.png"));
-        let (t, i, j) = godot::level(p, map(p, k, stem)?, &tiles[cut..], &things[cut..])?;
-        let mut l = vec![(name.into(), t.into_bytes()), (tiles, i.png()?)];
-        if let Some(j) = j {
-            l.push((things, j.png()?));
-        }
-        return Ok(l);
+        let (tiles, things) = (format!("{}-tiles.png", &base[cut..]), format!("{}-things.png", &base[cut..]));
+        return godot(godot::level(p, map(p, k, stem)?, &tiles, &things, k.normals)?);
     }
     Err(format!(
         "cannot write `{name}`: the name must end in .aseprite, .png, .gif, .tmj, .ldtk, .tres, .tscn, .inputs.json or .pix"
@@ -449,11 +463,11 @@ fn everything(p: &Project, dir: &str, k: &Pick) -> Result<Vec<File>, String> {
         }
     }
     if !p.sprites.is_empty() {
-        add("atlas.png".into(), Pick::default())?;
+        add("atlas.png".into(), Pick { normals: k.normals, ..Default::default() })?;
     }
     for m in &p.maps {
         for e in ["tmj", "ldtk"] {
-            add(format!("{}.{e}", m.name), Pick { map: Some(m.name.clone()), ..Default::default() })?;
+            add(format!("{}.{e}", m.name), Pick { map: Some(m.name.clone()), normals: k.normals, ..Default::default() })?;
         }
     }
     Ok(out)

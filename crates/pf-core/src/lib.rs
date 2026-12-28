@@ -249,6 +249,11 @@ impl Map {
         [(0, -1), (1, 0), (0, 1), (-1, 0)].iter().enumerate().filter(|(_, d)| same(x + d.0, y + d.1)).map(|(i, _)| 1 << i).sum()
     }
 
+    /// The frame of its sprite that a tile shows here.
+    pub fn frame(&self, x: i32, y: i32, s: &Sprite) -> usize {
+        if self.at(x, y).auto { self.mask(x, y).min(s.frames.len() - 1) } else { 0 }
+    }
+
     /// The characters that mean something without being declared.
     pub fn default_tiles() -> Vec<Tile> {
         [

@@ -23,9 +23,9 @@ export const render = (source, view = 'sheet', { name, scale } = {}) => wasm.ren
 export const beside = (source, reference, { sprite, scale } = {}) => wasm.beside(source, reference, sprite, scale);
 /** An animated GIF. */
 export const gif = (source, { sprite, tag, scale } = {}) => wasm.gif(source, sprite, tag, scale);
-/** What `pixforge export -o NAME` writes, as a list of { name, data }. */
-export function exportFiles(source, name, { sprite, map } = {}) {
-  const f = wasm.export_files(source, name, sprite, map);
+/** What `pixforge export -o NAME` writes, as a list of { name, data }; with `normals` also the normal maps. */
+export function exportFiles(source, name, { sprite, map, normals } = {}) {
+  const f = wasm.export_files(source, name, sprite, map, normals);
   try {
     return Array.from({ length: f.length }, (_, i) => ({ name: f.name(i), data: f.data(i) }));
   } finally {

@@ -47,6 +47,13 @@ for (const name of ['hero.tres', 'coin.tres', 'level1.tscn', 'level1.inputs.json
   const l = export_files(text, name);
   for (let i = 0; i < l.length; i++) same(l.name(i), () => readFileSync(dir + l.name(i)), () => l.data(i));
 }
+for (const name of ['hero.tres', 'level1.tscn', 'atlas.png', 'level1.tmj']) {
+  native('export', hero, '--normals', '-o', 'lit/' + name);
+  const l = export_files(text, name, undefined, undefined, true);
+  assert.ok(l.length > export_files(text, name).length, name);
+  for (let i = 0; i < l.length; i++) same('lit ' + l.name(i), () => readFileSync(dir + 'lit/' + l.name(i)), () => l.data(i));
+}
+same('no normals', () => native('export', hero, '--normals', '-o', 'x.gif'), () => export_files(text, 'x.gif', undefined, undefined, true));
 same('look', () => { native('render', hero, '--look', '-o', 'l.png'); return readFileSync(dir + 'l.png'); }, () => render(text, 'look'));
 same('beside', () => { native('render', hero, '--sprite', 'hero', '--beside', 'all/atlas.png', '-o', 'x.png'); return readFileSync(dir + 'x.png'); }, () => beside(text, readFileSync(dir + 'all/atlas.png'), 'hero'));
 const keys = readFileSync(dir + 'level1.inputs.json', 'utf8');

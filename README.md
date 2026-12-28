@@ -169,6 +169,24 @@ It says which size it read. Look at the result, as a size can be off by a few pi
 see a grid, as in a painting, it says so and makes nothing. The whole picture becomes one sprite with one frame; it does not cut a sheet into frames.
 The web page does this by itself for a picture with too many colours, if it sees a grid.
 
+## Lights in the game
+
+`--normals` writes a normal map next to each picture, which tells the engine where every pixel faces. A torch then lights the side of the knight that is
+turned to it:
+
+```
+pixforge export hero.pix --normals -o hero.tres
+```
+
+The Godot files use the map at once: add a `PointLight2D` to the scene. For `.png`, `.tmj` and `.ldtk` it is a file that ends in `-normals.png`, in the same
+layout as the picture; set it in your engine as the normal map, with green up as in Godot and Unity.
+
+The forms come from the shapes: the figure is round, and so is each layer and each area in the colours of one ramp. It is a guess and not a 3D model. An
+`.aseprite` or `.png` file has no ramps, so there only the figure and its layers are round.
+
+Light that is painted into a sprite stays there. When the game lights it from the other side the two disagree, so shade such sprites little: a ramp of two or three
+colours, or no `shade` at all.
+
 ## Files
 
 | Format | Writes | Reads |
@@ -192,6 +210,7 @@ pixforge lint FILE --palette pico8       only sprites, and only these colours
 pixforge lint FILE --style hero.pix      do they look like the sprites in there?
 pixforge verify-map FILE --player "1x2 jump 3 gap 4"
 pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .tres .tscn .pix, or art/ for everything but Godot's
+pixforge export FILE --normals -o hero.tres        also normal maps, for lights in the game
 pixforge render FILE -o sheet.png        a picture of all frames; --look to judge a sprite, --onion for motion, --path for a level
 pixforge render FILE --beside REFERENCE.png -o compare.png
 pixforge serve                           the web page, on this computer
@@ -201,7 +220,7 @@ pixforge spec                            the language and the JSON output
 
 **In CI:** `--strict` exits with code 3 when something is wrong, `--json` prints one JSON object. `export --strict` then writes nothing.
 
-**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 645 tokens of
+**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 689 tokens of
 context, and the language 673 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
 [skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it, and
 [skills/pixel-reference/SKILL.md](skills/pixel-reference/SKILL.md) how to draw a sprite after a picture, round by round.
@@ -246,7 +265,7 @@ the browser version, already loaded, in Node 24.
 | Check 100 sprites, 32 x 32, 8 frames each | 125.2 ms | 137.2 ms |
 | Export the example to every format | 48.7 ms | 8.0 ms |
 | Onion skin of 10 sprites | 213.5 ms | 249.5 ms |
-| Size on disk (Windows) | 1.46 MiB | 0.89 MiB, 342 KiB compressed |
+| Size on disk (Windows) | 1.47 MiB | 0.90 MiB, 347 KiB compressed |
 
 The level checker alone, without starting up or reading text:
 

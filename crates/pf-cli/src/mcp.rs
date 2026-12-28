@@ -26,6 +26,7 @@ const TOOLS: &[Tool] = &[
                 "Files to write, separated by commas: NAME.aseprite .png (atlas) .gif .tmj .ldtk .tres .tscn (Godot) .inputs.json .replay.gif (keys that finish a level) .pix .sheet.png .look.png .onion.png .map.png, or FOLDER/ for all",
                 false,
             ),
+            ("normals", "`yes`: also a normal map for each .png, .tmj, .ldtk, .tres, .tscn, for lights in the game", false),
             (
                 "view",
                 "sheet, look (large, as a shape, at real size), onion or map: also return this picture. Or the path of a reference .png, to see a sprite beside it",
@@ -109,9 +110,14 @@ fn eval(a: &Value) -> Result<Vec<Content>, String> {
     let r = check(&p, What::All);
     let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
     // Everything is made in memory first, so that a mistake in the last name leaves the first file alone.
+    let normals = match arg("normals") {
+        "" | "no" => false,
+        "yes" => true,
+        v => return Err(format!("`normals` is yes or no, not `{v}`")),
+    };
     let mut l = vec![];
     for name in arg("out").split(',').map(str::trim).filter(|n| !n.is_empty()) {
-        l.extend(pf_api::export(&p, name, &pick)?);
+        l.extend(pf_api::export(&p, name, &Pick { normals, ..Default::default() })?);
     }
     let picture = if beside {
         let one = Pick { sprite: Some(arg("sprite").to_string()).filter(|s| !s.is_empty()), ..Default::default() };

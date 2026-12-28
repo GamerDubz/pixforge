@@ -54,6 +54,10 @@ for (const c of [now, before]) {
   assert.equal((await call('eval', { source: text, view: 'target/mcp/ref.sheet.png', sprite: 'coin' })).all[1].mimeType, 'image/png');
   assert.equal((await call('eval', { source: text, view: 'look' })).all[1].mimeType, 'image/png');
   rmSync(dir + 'ref.sheet.png');
+  const lit = await json('eval', { source: text, out: 'target/mcp/lit.png', normals: 'yes' });
+  assert.deepEqual(lit.written.map(f => f.split('/').pop()), ['lit.png', 'lit.json', 'lit-normals.png']);
+  assert.ok((await call('eval', { source: text, normals: 'maybe' })).bad);
+  for (const f of ['lit.png', 'lit.json', 'lit-normals.png']) rmSync(dir + f);
   await call('eval', { source: text, out: 'target/mcp/level1.inputs.json' });
   const keys = readFileSync(dir + 'level1.inputs.json', 'utf8');
   for (const replay of ['target/mcp/level1.inputs.json', keys]) assert.match((await json('verify_map', { source: text, replay })).replay, /reach the goal/);

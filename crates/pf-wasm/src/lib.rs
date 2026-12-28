@@ -93,7 +93,7 @@ pub fn render(source: &str, view: &str, name: Option<String>, scale: Option<i32>
         v => return Err(format!("`{v}` is not sheet, look, onion or map")),
     };
     let (sprite, map) = if view == View::Map { (None, name) } else { (name, None) };
-    pf_api::render(&pf_api::text(source)?, view, &Pick { sprite, map, scale, tag: None })?.png()
+    pf_api::render(&pf_api::text(source)?, view, &Pick { sprite, map, scale, ..Default::default() })?.png()
 }
 
 /// A PNG with a sprite next to the picture, the bytes of a PNG, that it is meant to look like.
@@ -105,7 +105,7 @@ pub fn beside(source: &str, reference: &[u8], sprite: Option<String>, scale: Opt
 /// An animated GIF of a sprite, or of one of its tags.
 #[wasm_bindgen]
 pub fn gif(source: &str, sprite: Option<String>, tag: Option<String>, scale: Option<i32>) -> Result<Vec<u8>, String> {
-    pf_api::gif(&pf_api::text(source)?, &Pick { sprite, tag, scale, map: None }, "")
+    pf_api::gif(&pf_api::text(source)?, &Pick { sprite, tag, scale, ..Default::default() }, "")
 }
 
 /// The files that `export` makes.
@@ -129,7 +129,15 @@ impl Files {
 }
 
 /// Everything that belongs to one file name, as `pixforge export -o NAME` writes it. A name that ends in `/` gives all files.
+/// With `normals` also a normal map for each picture that a game shows.
 #[wasm_bindgen]
-pub fn export_files(source: &str, name: &str, sprite: Option<String>, map: Option<String>) -> Result<Files, String> {
-    Ok(Files(pf_api::export(&pf_api::text(source)?, name, &Pick { sprite, map, ..Default::default() })?))
+pub fn export_files(
+    source: &str,
+    name: &str,
+    sprite: Option<String>,
+    map: Option<String>,
+    normals: Option<bool>,
+) -> Result<Files, String> {
+    let pick = Pick { sprite, map, normals: normals.unwrap_or(false), ..Default::default() };
+    Ok(Files(pf_api::export(&pf_api::text(source)?, name, &pick)?))
 }
