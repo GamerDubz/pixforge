@@ -79,6 +79,52 @@ impl Image {
         }
     }
 
+    /// The whole picture in a box of this size, in the middle and with its own proportions. Each pixel is the average of
+    /// what it covers.
+    pub fn fit(&self, w: i32, h: i32) -> Image {
+        let k = (w as f64 / self.w as f64).min(h as f64 / self.h as f64);
+        let (fw, fh) = (((self.w as f64 * k).round() as i32).clamp(1, w), ((self.h as f64 * k).round() as i32).clamp(1, h));
+        let mut o = Image::new(w, h);
+        let span = |i: i32, n: i32, of: i32| {
+            let a = (i as i64 * of as i64 / n as i64) as i32;
+            (a, (((i + 1) as i64 * of as i64 + n as i64 - 1) / n as i64).max(a as i64 + 1) as i32)
+        };
+        for y in 0..fh {
+            for x in 0..fw {
+                let ((x0, x1), (y0, y1)) = (span(x, fw, self.w), span(y, fh, self.h));
+                let (mut sum, mut n) = ([0u64; 4], 0);
+                for q in (y0..y1).flat_map(|y| (x0..x1).map(move |x| self.get(x, y))) {
+                    // An empty pixel has no colour to add.
+                    (0..3).for_each(|i| sum[i] += q[i] as u64 * q[3] as u64);
+                    sum[3] += q[3] as u64;
+                    n += 1;
+                }
+                if sum[3] > 0 {
+                    let c = |i: usize| ((sum[i] + sum[3] / 2) / sum[3]) as u8;
+                    o.put(x + (w - fw) / 2, y + (h - fh) / 2, [c(0), c(1), c(2), ((sum[3] + n / 2) / n) as u8]);
+                }
+            }
+        }
+        o
+    }
+
+    pub fn from_png(data: &[u8]) -> Result<Image, String> {
+        let fail = |e: png::DecodingError| format!("this PNG cannot be read: {e}");
+        let mut d = png::Decoder::new_with_limits(std::io::Cursor::new(data), png::Limits { bytes: 1 << 26 });
+        d.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+        let mut d = d.read_info().map_err(fail)?;
+        let (w, h) = (d.info().width, d.info().height);
+        if w as u64 * h as u64 > 1 << 24 {
+            return Err(format!("this picture is {w}x{h}, and the most is 16 million pixels"));
+        }
+        let mut buf = vec![0; d.output_buffer_size().ok_or("this PNG is too large")?];
+        let size = d.next_frame(&mut buf).map_err(fail)?.color_type.samples();
+        let data = if size == 2 { buf.chunks(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect() } else { buf };
+        let mut i = Image::new(w as i32, h as i32);
+        i.data.iter_mut().zip(data).for_each(|(a, b)| *a = b);
+        Ok(i)
+    }
+
     pub fn png(&self) -> Result<Vec<u8>, String> {
         let mut out = vec![];
         let mut e = png::Encoder::new(&mut out, self.w as u32, self.h as u32);

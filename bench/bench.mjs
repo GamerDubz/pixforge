@@ -29,6 +29,12 @@ const cases = [
   ['Onion skin of 10 sprites', ['render', 'sprites-10.pix', '--onion', '-o', 'x.png'], () => [['x.png', Buffer.from(render(files['sprites-10.pix'], 'onion'))]], 'x.png'],
 ];
 
+// For bench/guard.py.
+if (args.includes('--list')) {
+  console.log(JSON.stringify({ cwd: dir, cases: cases.map(([name, args]) => ({ name, args, exit: 0 })) }));
+  process.exit(0);
+}
+
 const middle = l => l.toSorted((a, b) => a - b)[l.length >> 1];
 const timed = f => { const t = performance.now(); const out = f(); return [performance.now() - t, out]; };
 const written = out => out.endsWith('/') ? readdirSync(dir + out).map(f => [out + f, readFileSync(dir + out + f)]) : [[out, readFileSync(dir + out)]];
@@ -69,7 +75,7 @@ for (const [name, a, page, out] of cases) {
 }
 // The way through a level alone, inside one process.
 const levels = ['hero', 'level-60', 'level-200', 'level-1000'].map(f => `${dir}${f}.pix`);
-const solver = Object.fromEntries(execFileSync('cargo', ['run', '-q', '--release', '-p', 'pf-play', '--example', 'speed', '--', ...levels], { cwd: root, encoding: 'utf8' })
+const solver = Object.fromEntries(execFileSync('cargo', ['run', '-q', '--release', '-p', 'pixforge-play', '--example', 'speed', '--', ...levels], { cwd: root, encoding: 'utf8' })
   .trim().split(/\r?\n/).map(l => l.split(' ')).map(([n, ms]) => [n, +ms]));
 console.log('The level checker alone, ms:', solver);
 const sizes = { program: statSync(exe).size, wasm: wasm.length, wasm_gzip: gzipSync(wasm, { level: 9 }).length };

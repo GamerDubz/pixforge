@@ -50,6 +50,17 @@ pub fn check_file(name: &str, data: &[u8], what: Option<String>, player: Option<
     json(&pf_api::load(name, data, player, &find)?, what)
 }
 
+/// The report on the levels of a file after playing inputs, the text of an `.inputs.json`; `replay` in it says what came of them.
+#[wasm_bindgen]
+pub fn replay(name: &str, data: &[u8], inputs: &str, player: Option<String>, map: Option<String>) -> Result<String, String> {
+    let player = player.map(|p| pf_api::player(&p)).transpose()?;
+    let find = |n: &str| Err(format!("this file needs {n}: embed the tileset in the map"));
+    let p = pf_api::load(name, data, player, &find)?;
+    let mut r = pf_api::check(&p, What::Maps);
+    pf_api::replay(&p, inputs, &Pick { map, ..Default::default() }, &mut r)?;
+    serde_json::to_string(&r).map_err(|e| e.to_string())
+}
+
 /// A PNG to look at. `view` is `sheet`, `onion` or `map`; `name` is one sprite or map.
 #[wasm_bindgen]
 pub fn render(source: &str, view: &str, name: Option<String>, scale: Option<i32>) -> Result<Vec<u8>, String> {
@@ -61,6 +72,12 @@ pub fn render(source: &str, view: &str, name: Option<String>, scale: Option<i32>
     };
     let (sprite, map) = if view == View::Map { (None, name) } else { (name, None) };
     pf_api::render(&pf_api::text(source)?, view, &Pick { sprite, map, scale, tag: None })?.png()
+}
+
+/// A PNG with a sprite next to the picture, the bytes of a PNG, that it is meant to look like.
+#[wasm_bindgen]
+pub fn beside(source: &str, reference: &[u8], sprite: Option<String>, scale: Option<i32>) -> Result<Vec<u8>, String> {
+    pf_api::beside(&pf_api::text(source)?, reference, &Pick { sprite, scale, ..Default::default() })?.png()
 }
 
 /// An animated GIF of a sprite, or of one of its tags.

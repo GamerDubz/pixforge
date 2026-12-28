@@ -3,8 +3,8 @@ use crate::image::Image;
 use pf_core::*;
 use serde_json::{Value, json};
 
-/// The frames of the sprites, each different picture once, one pixel apart.
-pub fn atlas(p: &Project, sprites: &[&Sprite], file: &str) -> Result<(Image, String), String> {
+/// The frames of the sprites, each different picture once, one pixel apart, and where each frame is.
+pub fn pack(p: &Project, sprites: &[&Sprite]) -> Result<(Image, Vec<(i32, i32)>), String> {
     let mut pics: Vec<Image> = vec![];
     let mut of: Vec<usize> = vec![];
     for s in sprites {
@@ -39,12 +39,16 @@ pub fn atlas(p: &Project, sprites: &[&Sprite], file: &str) -> Result<(Image, Str
     }
     let mut out = Image::new(w, y + row);
     pics.iter().zip(&at).for_each(|(i, a)| out.image(i, a.0, a.1));
+    Ok((out, of.into_iter().map(|i| at[i]).collect()))
+}
 
+pub fn atlas(p: &Project, sprites: &[&Sprite], file: &str) -> Result<(Image, String), String> {
+    let (out, at) = pack(p, sprites)?;
     let (mut frames, mut tags, mut slices) = (vec![], vec![], vec![]);
     for s in sprites {
         let first = frames.len();
         for (i, f) in s.frames.iter().enumerate() {
-            let (x, y) = at[of[first + i]];
+            let (x, y) = at[first + i];
             frames.push(json!({
                 "filename": format!("{} {i}", s.name),
                 "frame": { "x": x, "y": y, "w": s.w, "h": s.h },

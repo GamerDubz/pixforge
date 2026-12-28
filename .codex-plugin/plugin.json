@@ -1,0 +1,24 @@
+{
+  "name": "pixforge",
+  "version": "1.1.0",
+  "description": "Make and check pixel art and platformer levels, and export them to Aseprite, Tiled, LDtk and Godot.",
+  "author": {
+    "name": "GamerDubz"
+  },
+  "repository": "https://github.com/GamerDubz/pixforge",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "PixForge",
+    "shortDescription": "Pixel art and levels from text",
+    "longDescription": "Writes sprites, animations and tilemaps from text, checks the craft, and proves that a level can be finished, with the button presses that do it.",
+    "developerName": "GamerDubz",
+    "category": "Design",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/GamerDubz/pixforge"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "pixforge",
+  "description": "Make and check pixel art and platformer levels, and export them to Aseprite, Tiled, LDtk and Godot.",
+  "owner": {
+    "name": "GamerDubz"
+  },
+  "plugins": [
+    {
+      "name": "pixforge",
+      "source": "./",
+      "description": "Make and check pixel art and platformer levels, and export them to Aseprite, Tiled, LDtk and Godot."
+    }
+  ]
+}

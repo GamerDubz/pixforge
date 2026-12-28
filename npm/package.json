@@ -1,6 +1,6 @@
 {
   "name": "pixforge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pixel art and platformer levels from text: checks the craft, proves that levels can be finished, writes Aseprite, Tiled and LDtk files",
   "type": "module",
   "bin": { "pixforge": "cli.mjs" },

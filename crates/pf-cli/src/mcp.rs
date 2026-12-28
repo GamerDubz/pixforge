@@ -23,10 +23,15 @@ const TOOLS: &[Tool] = &[
             ("add", "More pix-pipe to put after the source, such as a correction with `draw`", false),
             (
                 "out",
-                "Files to write, separated by commas: NAME.aseprite .png (atlas) .gif .tmj .ldtk .pix .sheet.png .onion.png .map.png, or FOLDER/ for all",
+                "Files to write, separated by commas: NAME.aseprite .png (atlas) .gif .tmj .ldtk .tres .tscn (Godot) .inputs.json .replay.gif (keys that finish a level) .pix .sheet.png .onion.png .map.png, or FOLDER/ for all",
                 false,
             ),
-            ("view", "sheet, onion or map: also return this picture", false),
+            (
+                "view",
+                "sheet, onion or map: also return this picture. Or the path of a reference .png, to see a sprite beside it",
+                false,
+            ),
+            ("sprite", "Which one, for a reference", false),
         ],
     },
     Tool {
@@ -37,7 +42,11 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "verify_map",
         about: "Prove that a platformer level can be finished, or name the tiles where it cannot: gaps, steps, places without a way out.",
-        args: &[SOURCE, ("player", "Such as \"1x2 jump 3 gap 4\", instead of what the file says", false)],
+        args: &[
+            SOURCE,
+            ("player", "Such as \"1x2 jump 3 gap 4\", instead of what the file says", false),
+            ("replay", "Also play these inputs: the JSON, or the path, of NAME.inputs.json", false),
+        ],
     },
 ];
 
@@ -70,7 +79,9 @@ fn eval(a: &Value) -> Result<Vec<Content>, String> {
     let arg = |k: &str| a[k].as_str().unwrap_or("").trim();
     let p = load(a["source"].as_str().unwrap_or(""), a["add"].as_str().unwrap_or(""), None)?;
     let pick = Pick::default();
+    let beside = arg("view").to_lowercase().ends_with(".png");
     let view = match arg("view") {
+        _ if beside => None,
         "" => None,
         "sheet" => Some(View::Sheet),
         "onion" => Some(View::Onion),
@@ -84,7 +95,12 @@ fn eval(a: &Value) -> Result<Vec<Content>, String> {
     for name in arg("out").split(',').map(str::trim).filter(|n| !n.is_empty()) {
         l.extend(pf_api::export(&p, name, &pick)?);
     }
-    let picture = view.map(|w| pf_api::render(&p, w, &pick)?.png()).transpose()?;
+    let picture = if beside {
+        let one = Pick { sprite: Some(arg("sprite").to_string()).filter(|s| !s.is_empty()), ..Default::default() };
+        Some(pf_api::beside(&p, &files::read(arg("view"))?, &one)?.png()?)
+    } else {
+        view.map(|w| pf_api::render(&p, w, &pick)?.png()).transpose()?
+    };
     if !l.is_empty() {
         if r.errors() > 0 {
             v["written"] = "nothing, because of the errors".into();
@@ -119,7 +135,13 @@ pub fn serve() -> Result<(), String> {
                 if p.maps.is_empty() {
                     return Err("there is no map in this source".into());
                 }
-                json(&check(&p, What::Maps))
+                let mut r = check(&p, What::Maps);
+                let q = arg("replay").trim();
+                if !q.is_empty() {
+                    let q = if q.starts_with('{') { q.into() } else { String::from_utf8_lossy(&files::read(q)?).into_owned() };
+                    pf_api::replay(&p, &q, &Pick::default(), &mut r)?;
+                }
+                json(&r)
             }
             _ => eval(a),
         }

@@ -5,6 +5,9 @@
 //! can steer, stop and turn round at any time, and end the rise early.
 #![forbid(unsafe_code)]
 
+mod replay;
+pub use replay::{Step, inputs, replay};
+
 use pf_core::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, VecDeque};
@@ -64,13 +67,36 @@ struct World {
 
 /// What one move leads to.
 #[derive(Default)]
-struct Moves {
+struct Moves<const TELL: bool> {
     to: Vec<(i32, i32, usize)>,
     /// Places it passes, to see what is touched on the way.
     passed: Vec<(i32, i32)>,
     goal: Option<(i32, i32)>,
     dies: bool,
+    /// With `TELL`, which keys lead there: in `keys` for each of `to`, and in `goals`.
+    key: u8,
+    keys: Vec<u8>,
+    goals: Vec<((i32, i32), u8)>,
 }
+
+impl<const TELL: bool> Moves<TELL> {
+    fn push(&mut self, s: (i32, i32, usize), more: u8) {
+        self.to.push(s);
+        if TELL {
+            self.keys.push(self.key | more);
+        }
+    }
+}
+
+const LEFT: u8 = 1;
+const RIGHT: u8 = 2;
+const UP: u8 = 4;
+const DOWN: u8 = 8;
+const JUMP: u8 = 16;
+/// Lets go of a ladder, or falls through a oneway tile on purpose.
+const DROP: u8 = 32;
+/// Lets go of the jump key while still rising. This takes no time.
+const RELEASE: u8 = 64;
 
 impl World {
     fn new(m: &Map) -> Self {
@@ -141,7 +167,7 @@ impl World {
     }
 
     /// Touches a place. False when the way ends here, in death or at the goal.
-    fn touch(&self, x: i32, y: i32, m: &mut Moves) -> bool {
+    fn touch<const TELL: bool>(&self, x: i32, y: i32, m: &mut Moves<TELL>) -> bool {
         let f = self.at(x, y);
         if f & DEAD != 0 {
             m.dies = true;
@@ -150,16 +176,19 @@ impl World {
         m.passed.push((x, y));
         if f & GOAL != 0 {
             m.goal.get_or_insert((x, y));
+            if TELL {
+                m.goals.push(((x, y), m.key));
+            }
             return false;
         }
         true
     }
 
     /// From a height on, down to where this step ends, or to what holds the player before.
-    fn sink(&self, x: i32, mut y: i32, end: i32, next: usize, m: &mut Moves) {
+    fn sink<const TELL: bool>(&self, x: i32, mut y: i32, end: i32, next: usize, m: &mut Moves<TELL>) {
         loop {
             if self.at(x, y) & HELD != 0 {
-                m.to.push((x, y, REST));
+                m.push((x, y, REST), 0);
                 return;
             }
             if y >= end {
@@ -177,15 +206,15 @@ impl World {
         self.float(x, y, next, m);
     }
 
-    fn float(&self, x: i32, y: i32, next: usize, m: &mut Moves) {
-        m.to.push((x, y, next));
+    fn float<const TELL: bool>(&self, x: i32, y: i32, next: usize, m: &mut Moves<TELL>) {
+        m.push((x, y, next), 0);
         if self.at(x, y) & LADDER != 0 {
-            m.to.push((x, y, REST));
+            m.push((x, y, REST), UP);
         }
     }
 
     /// The rest of a step within one column: up to `peak`, then down to `end`. `y` is a place where the player fits.
-    fn column(&self, x: i32, mut y: i32, peak: i32, end: i32, next: usize, m: &mut Moves) {
+    fn column<const TELL: bool>(&self, x: i32, mut y: i32, peak: i32, end: i32, next: usize, m: &mut Moves<TELL>) {
         while y > peak {
             if !self.fits(x, y - 1) {
                 // A ceiling ends the rise.
@@ -204,16 +233,20 @@ impl World {
         }
     }
 
-    fn step(&self, (x, y, t): (i32, i32, usize), m: &mut Moves) {
+    fn step<const TELL: bool>(&self, (x, y, t): (i32, i32, usize), m: &mut Moves<TELL>) {
         let (up, dy) = self.steps[t];
         let (peak, end) = (y - up, y - dy);
         let next = if t == self.off { self.fall + 1 } else { (t + 1).min(self.steps.len() - 2) };
+        let jump = if t == REST { JUMP } else { 0 };
+        m.key = jump;
         self.column(x, y, peak, end, next, m);
         if up > 0 && t != REST {
             // Lets go of the button.
+            m.key = RELEASE;
             self.float(x, y, self.fall, m);
         }
         for side in [x - 1, x + 1] {
+            m.key = jump | if side < x { LEFT } else { RIGHT };
             // Crosses over at every height that the step passes, on the way up and on the way down.
             let mut l = y;
             loop {
@@ -240,37 +273,52 @@ impl World {
     }
 
     /// Everything that the player can do next.
-    fn moves(&self, s: (i32, i32, usize), m: &mut Moves) {
+    fn moves<const TELL: bool>(&self, s: (i32, i32, usize), m: &mut Moves<TELL>) {
         m.to.clear();
         m.passed.clear();
+        m.keys.clear();
+        m.goals.clear();
         (m.goal, m.dies) = (None, false);
         let (x, y, t) = s;
         if t != REST {
             return self.step(s, m);
         }
         for side in [x - 1, x + 1] {
+            m.key = if side < x { LEFT } else { RIGHT };
             if self.fits(side, y) && self.touch(side, y, m) {
                 let on = self.at(side, y) & (HELD | LADDER) != 0;
-                m.to.push((side, y, if on { REST } else { self.off }));
+                m.push((side, y, if on { REST } else { self.off }), 0);
             }
         }
+        m.key = UP;
         if self.at(x, y) & LADDER != 0 && self.fits(x, y - 1) && self.touch(x, y - 1, m) {
             let on = self.at(x, y - 1) & (HELD | LADDER) != 0;
-            m.to.push((x, y - 1, if on { REST } else { self.fall }));
+            m.push((x, y - 1, if on { REST } else { self.fall }), 0);
         }
+        m.key = DOWN;
         if self.at(x, y + 1) & LADDER != 0 && self.fits(x, y + 1) && self.touch(x, y + 1, m) {
-            m.to.push((x, y + 1, REST));
+            m.push((x, y + 1, REST), 0);
         }
+        m.key = DROP;
         // Letting go of a ladder, and falling through a tile on purpose.
         if (self.at(x, y) & HELD == 0 || (self.drop && self.at(x, y) & LOOSE != 0))
             && self.fits(x, y + 1)
             && self.touch(x, y + 1, m)
         {
-            m.to.push((x, y + 1, self.fall));
+            m.push((x, y + 1, self.fall), 0);
         }
         if self.can_jump {
             self.step((x, y, 0), m);
         }
+    }
+
+    /// Where the body is at a spawn; further left when there is no room.
+    fn start(&self, (x, y): (i32, i32), q: Player) -> Option<(i32, i32)> {
+        (0..q.collider_w as i32).map(|d| (x - d, y + self.pad)).find(|p| self.at(p.0, p.1) & (FIT | DEAD) == FIT)
+    }
+
+    fn begin(&self, x: i32, y: i32) -> (i32, i32, usize) {
+        (x, y, if self.at(x, y) & (HELD | LADDER) != 0 { REST } else { self.fall })
     }
 
     fn held(&self, x: i32, y: i32) -> bool {
@@ -319,6 +367,19 @@ struct Walk {
 
 const NONE: u32 = u32::MAX;
 
+impl Walk {
+    /// The states from the start to this one.
+    fn way(&self, mut i: u32) -> Vec<(i32, i32, usize)> {
+        let mut states = vec![];
+        while i != NONE {
+            states.push(self.states[i as usize]);
+            i = self.parent[i as usize];
+        }
+        states.reverse();
+        states
+    }
+}
+
 fn walk(w: &World, starts: &[(i32, i32, usize)]) -> Walk {
     let mut k = Walk {
         states: vec![],
@@ -347,7 +408,7 @@ fn walk(w: &World, starts: &[(i32, i32, usize)]) -> Walk {
         add(&mut k, *s, NONE, &mut todo);
         k.passed[(s.1 * w.w + s.0) as usize] = true;
     }
-    let mut m = Moves::default();
+    let mut m = Moves::<false>::default();
     while let Some(i) = todo.pop_front() {
         w.moves(k.states[i as usize], &mut m);
         for (x, y) in &m.passed {
@@ -501,9 +562,7 @@ pub fn verify(m: &Map) -> Verdict {
         add(Finding::new("no-goal", Level::Error, "there is no goal in this map", "put a G where the level ends"), vec![]);
     }
     // The player is as wide as the collider; its left side is on the marker, or further left when there is no room.
-    let start = spawns
-        .first()
-        .and_then(|(x, y)| (0..q.collider_w as i32).map(|d| (x - d, y + w.pad)).find(|p| w.at(p.0, p.1) & (FIT | DEAD) == FIT));
+    let start = spawns.first().and_then(|s| w.start(*s, q));
     match (spawns.len(), start) {
         (0, _) => add(
             Finding::new("no-spawn", Level::Error, "there is no spawn in this map", "put an @ where the player begins"),
@@ -520,8 +579,7 @@ pub fn verify(m: &Map) -> Verdict {
         _ => {}
     }
     let Some((sx, sy)) = start else { return v };
-    let on = w.at(sx, sy) & (HELD | LADDER) != 0;
-    let k = walk(&w, &[(sx, sy, if on { REST } else { w.fall })]);
+    let k = walk(&w, &[w.begin(sx, sy)]);
     let pad = w.pad;
     let show = |s: (i32, i32)| (s.0, s.1 - pad);
     let (wide, phases) = (w.w, w.phases);
@@ -539,13 +597,8 @@ pub fn verify(m: &Map) -> Verdict {
     };
     if w.at(sx, sy) & GOAL != 0 || k.goal.is_some() {
         v.solved = true;
-        let (mut i, end) = k.goal.unwrap_or((0, (sx, sy)));
-        let mut states = vec![];
-        while i != NONE {
-            states.push(k.states[i as usize]);
-            i = k.parent[i as usize];
-        }
-        states.reverse();
+        let (last, end) = k.goal.unwrap_or((0, (sx, sy)));
+        let states = k.way(last);
         v.way = states.iter().map(|s| (s.0, s.1)).chain([end]).map(show).collect();
         v.way.dedup();
         for (n, s) in states.iter().enumerate() {

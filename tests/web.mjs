@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, check_file, export_files, gif, initSync, read, render, spec } from '../web/pixforge.js';
+import { beside, check, check_file, export_files, gif, initSync, read, render, replay, spec } from '../web/pixforge.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const exe = root + 'target/release/pixforge' + (process.platform === 'win32' ? '.exe' : '');
@@ -41,6 +41,17 @@ const all = export_files(text, 'all/');
 assert.equal(all.length, readdirSync(dir + 'all').length);
 for (let i = 0; i < all.length; i++) same(all.name(i), () => readFileSync(dir + all.name(i)), () => all.data(i));
 same('gif', () => { native('export', hero, '--sprite', 'hero', '--tag', 'walk', '--scale', '3', '-o', 'x.gif'); return readFileSync(dir + 'x.gif'); }, () => gif(text, 'hero', 'walk', 3));
+// What only some want, so a folder does not have it.
+for (const name of ['hero.tres', 'coin.tres', 'level1.tscn', 'level1.inputs.json', 'level1.replay.gif']) {
+  native('export', hero, '-o', name);
+  const l = export_files(text, name);
+  for (let i = 0; i < l.length; i++) same(l.name(i), () => readFileSync(dir + l.name(i)), () => l.data(i));
+}
+same('beside', () => { native('render', hero, '--sprite', 'hero', '--beside', 'all/atlas.png', '-o', 'x.png'); return readFileSync(dir + 'x.png'); }, () => beside(text, readFileSync(dir + 'all/atlas.png'), 'hero'));
+const keys = readFileSync(dir + 'level1.inputs.json', 'utf8');
+same('replay', () => native('verify-map', '--json', '--replay', 'level1.inputs.json', hero), () => replay('hero.pix', Buffer.from(text), keys) + '\n');
+assert.match(JSON.parse(replay('hero.pix', Buffer.from(text), keys)).replay, /reach the goal/);
+assert.equal(JSON.parse(replay('hero.pix', Buffer.from(text), keys, '1x1 jump 1 gap 1')).ok, false);
 // Files of other programs come in as bytes.
 for (const f of ['hero.aseprite', 'level1.tmj', 'level1.ldtk', 'atlas.png']) {
   const p = dir + 'all/' + f;

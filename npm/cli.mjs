@@ -3,15 +3,16 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { checkFile, exportFiles, gif, read, render, spec, version } from './index.mjs';
+import { beside, checkFile, exportFiles, gif, read, render, replay, spec, version } from './index.mjs';
 
 const HELP = `pixforge ${version()} (Node)
 
   pixforge eval FILE                 check everything: sprites and levels; prints JSON
   pixforge lint FILE                 craft mistakes in sprites
-  pixforge verify-map FILE           can the levels be finished? (--player "1x2 jump 3 gap 4")
+  pixforge verify-map FILE           can the levels be finished? (--player "1x2 jump 3 gap 4", --replay FILE.inputs.json)
   pixforge export FILE -o OUT        .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
-  pixforge render FILE -o OUT.png    a picture of all frames; --onion for motion, --path for a level
+                                     .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level)
+  pixforge render FILE -o OUT.png    a picture of all frames; --onion for motion, --path for a level, --beside REFERENCE.png
   pixforge spec                      the pix-pipe language and the JSON output
 
 --sprite, --map and --tag choose one, --scale is the size of a pixel. --strict exits with code 3 when something is wrong.
@@ -22,7 +23,7 @@ function main() {
     allowPositionals: true,
     options: {
       strict: { type: 'boolean' }, json: { type: 'boolean' }, onion: { type: 'boolean' }, path: { type: 'boolean' },
-      sprite: { type: 'string' }, map: { type: 'string' }, tag: { type: 'string' }, scale: { type: 'string' }, player: { type: 'string' },
+      sprite: { type: 'string' }, map: { type: 'string' }, tag: { type: 'string' }, scale: { type: 'string' }, player: { type: 'string' }, replay: { type: 'string' }, beside: { type: 'string' },
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'V' }, out: { type: 'string', short: 'o' },
     },
   });
@@ -36,7 +37,7 @@ function main() {
   const data = readFileSync(file === '-' ? 0 : file);
   const report = () => checkFile(file, data, part[cmd], o.player);
   if (cmd in part) {
-    const r = report();
+    const r = o.replay && cmd === 'verify-map' ? replay(file, data, readFileSync(o.replay, 'utf8'), { player: o.player, map: o.map }) : report();
     process.stdout.write(JSON.stringify(r) + '\n');
     if (o.strict && !r.ok) process.exitCode = 3;
     return;
@@ -54,8 +55,8 @@ function main() {
   if (cmd === 'render') {
     if (!/\.png$/i.test(o.out)) throw new Error('the name must end in .png');
     const view = o.onion ? 'onion' : o.path ? 'map' : 'sheet';
-    files = [{ name: o.out, data: render(source, view, { name: view === 'map' ? o.map : o.sprite, scale }) }];
-  } else if (/\.gif$/i.test(o.out)) {
+    files = [{ name: o.out, data: o.beside ? beside(source, readFileSync(o.beside), { sprite: o.sprite, scale }) : render(source, view, { name: view === 'map' ? o.map : o.sprite, scale }) }];
+  } else if (/\.gif$/i.test(o.out) && !/\.replay\.gif$/i.test(o.out) && !o.map) {
     files = [{ name: o.out, data: gif(source, { sprite: o.sprite, tag: o.tag, scale }) }];
   } else {
     const folder = !/[\\/]$/.test(o.out) && existsSync(o.out) && statSync(o.out).isDirectory();

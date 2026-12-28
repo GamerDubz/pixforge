@@ -6,6 +6,7 @@
 pub mod ase;
 pub mod atlas;
 pub mod font;
+pub mod godot;
 pub mod image;
 pub mod ldtk;
 pub mod tiled;

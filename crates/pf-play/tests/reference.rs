@@ -2,7 +2,7 @@
 //! give: a jump of 3 climbs 3 tiles, and a gap of 4 crosses 4.
 
 use pf_core::*;
-use pf_play::verify;
+use pf_play::{Step, inputs, replay, verify};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn map(rows: &[&str], player: Player) -> Map {
@@ -246,6 +246,57 @@ struct Out {
     dies: bool,
 }
 
+/// Follows the places of a replay, and looks whether the keys say what happens there.
+fn walks(s: &Slow, first: State, steps: &[Step]) -> Result<(), String> {
+    let mut now = BTreeSet::from([first]);
+    let (mut at, mut wins) = ((first.0, first.1), s.body(first.0, first.1).contains(&Kind::Goal));
+    for q in steps {
+        let has = |k: &str| q.hold.iter().any(|h| h == k);
+        for to in &q.at {
+            if has("left") as i32 - has("right") as i32 != at.0 - to.0 {
+                return Err(format!("{:?} from {at:?} to {to:?}", q.hold));
+            }
+            if to.1 < at.1 && !has("jump") && !has("up") {
+                return Err(format!("rises from {at:?} to {to:?} without a key"));
+            }
+            // Letting go of the jump takes no time.
+            let mut all = now.clone();
+            for q in &now {
+                all.extend(s.next(*q).to.into_iter().filter(|t| (t.0, t.1, t.2) == (q.0, q.1, s.fall)));
+            }
+            let outs: Vec<Out> = all.iter().map(|q| s.next(*q)).collect();
+            wins = outs.iter().any(|o| o.wins);
+            now = outs.into_iter().flat_map(|o| o.to).filter(|t| (t.0, t.1) == *to).collect();
+            at = *to;
+            if now.is_empty() && !wins {
+                return Err(format!("nobody gets to {to:?}"));
+            }
+        }
+    }
+    if wins { Ok(()) } else { Err("the goal is not where the keys end".into()) }
+}
+
+#[test]
+fn wrong_inputs_are_refused() {
+    let m = map(&["......", "@....G", "##..##"], player(1, 1, 3, 4));
+    let good = inputs(&m).unwrap();
+    assert_eq!(replay(&m, &good), Ok(good.iter().map(|s| s.at.len()).sum()));
+    let mut l = good.clone();
+    l.iter_mut().for_each(|s| s.hold.retain(|k| k != "jump"));
+    assert!(replay(&m, &l).is_err(), "without the jump");
+    assert!(replay(&m, &good[..good.len() - 1]).is_err(), "stops early");
+    l = good.clone();
+    l[0].hold.push("fly".into());
+    assert!(replay(&m, &l).unwrap_err().contains("no key `fly`"));
+    l = good.clone();
+    l[0].at[0].0 += 1;
+    assert!(replay(&m, &l).unwrap_err().starts_with("step 1, tick 1"));
+    // Far away is wrong, and not a crash.
+    l[0].at[0] = (i32::MAX, i32::MIN);
+    assert!(replay(&m, &l).is_err());
+    assert!(inputs(&map(&["@.G", "#.#", "..."], player(1, 1, 0, 0))).is_err());
+}
+
 struct Rng(u64);
 
 impl Rng {
@@ -319,6 +370,10 @@ fn agrees_with_the_slow_one() {
             continue;
         }
         solved += 1;
+        // The keys lead to the goal, here and by the rules of the slow one.
+        let steps = inputs(&m).unwrap_or_else(|e| panic!("{e}: {}", show()));
+        replay(&m, &steps).unwrap_or_else(|e| panic!("{e}: {steps:?} {}", show()));
+        walks(&s, first, &steps).unwrap_or_else(|e| panic!("{e}: {steps:?} {}", show()));
         // Everything from where neither the goal nor death can be reached, by going over all states until nothing changes.
         let mut good: BTreeSet<State> = all.iter().filter(|(_, o)| o.wins || o.dies).map(|q| *q.0).collect();
         loop {

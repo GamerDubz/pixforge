@@ -5,9 +5,10 @@
 pub use pf_core as core;
 use pf_core::*;
 pub use pf_dsl::{SPEC, print};
-use pf_io::{ase, atlas, image::Image, ldtk, tiled, view};
+use pf_io::{ase, atlas, godot, image::Image, ldtk, tiled, view};
+pub use pf_play::Step;
 use pf_play::{Verdict, verify};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Gives the content of a file that another one refers to.
 pub type Find<'a> = &'a dyn Fn(&str) -> Result<String, String>;
@@ -33,6 +34,9 @@ pub struct Report {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub maps: Vec<Way>,
     pub findings: Vec<Finding>,
+    /// What came of inputs that were played.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub replay: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
 }
@@ -89,6 +93,39 @@ pub fn check(p: &Project, what: What) -> Report {
     r.findings.sort_by_key(|f| f.level);
     r.ok = r.findings.iter().all(|f| f.level == Level::Info || (f.level == Level::Warning && f.sprite.is_empty()));
     r
+}
+
+/// What the player presses on one way through a level, for a person or an agent to repeat.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Replay {
+    #[serde(default)]
+    pub map: String,
+    /// How to read the steps.
+    #[serde(default)]
+    pub about: String,
+    pub steps: Vec<Step>,
+}
+
+pub fn inputs(m: &Map) -> Result<Replay, String> {
+    let about = "Each step holds its keys and lets all go at its end; `at` is where the lower left tile of the player is after \
+                 every tick, the time to cross one tile. A step with `jump` that begins on the ground is a new jump, and the \
+                 jump rises for as long as the key is held. `drop` lets go of a ladder or falls through a one-way platform.";
+    Ok(Replay { map: m.name.clone(), about: about.into(), steps: pf_play::inputs(m)? })
+}
+
+/// Plays inputs, as `inputs` gives them, and adds to the report whether they reach the goal.
+pub fn replay(p: &Project, json: &str, k: &Pick, r: &mut Report) -> Result<(), String> {
+    let q: Replay = serde_json::from_str(json).map_err(|e| format!("these are not inputs: {e}"))?;
+    let named = k.map.clone().or(Some(q.map).filter(|n| !n.is_empty() && p.maps.len() > 1));
+    let m = map(p, &Pick { map: named, ..Default::default() }, "")?;
+    r.replay = match pf_play::replay(m, &q.steps) {
+        Ok(n) => format!("the inputs reach the goal of {} in {n} ticks", m.name),
+        Err(e) => {
+            r.ok = false;
+            format!("the inputs do not work on {}: {e}", m.name)
+        }
+    };
+    Ok(())
 }
 
 pub fn text(source: &str) -> Result<Project, String> {
@@ -233,6 +270,11 @@ pub fn render(p: &Project, v: View, k: &Pick) -> Result<Image, String> {
     }
 }
 
+/// A sprite next to the picture that it is meant to look like.
+pub fn beside(p: &Project, reference: &[u8], k: &Pick) -> Result<Image, String> {
+    view::beside(p, sprite(p, k, "")?, &Image::from_png(reference)?, k.scale)
+}
+
 /// The view that shows most of what is in a project.
 pub fn usual(p: &Project, k: &Pick) -> View {
     if k.sprite.is_none() && !p.maps.is_empty() && (k.map.is_some() || p.sprites.iter().all(|s| s.tile)) {
@@ -276,6 +318,16 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
                 && (p.maps.iter().any(|m| m.name == stem) || p.sprites.is_empty()));
         return one(if is_map { ase::write_map(p, map(p, k, stem)?)? } else { ase::write_sprite(p, sprite(p, k, stem)?)? });
     }
+    if ends(".inputs.json") {
+        let r = inputs(map(p, k, stem)?)?;
+        return one((serde_json::to_string(&r).map_err(|e| e.to_string())? + "\n").into_bytes());
+    }
+    if ends(".replay.gif") || ends(".gif") && k.map.is_some() {
+        let m = map(p, k, stem)?;
+        let l = pf_play::inputs(m)?;
+        let ticks: Vec<_> = l.iter().flat_map(|s| s.at.iter().map(|q| (s.hold.join(" "), *q))).collect();
+        return one(view::replay(p, m, &ticks, k.scale)?);
+    }
     if ends(".gif") {
         return one(gif(p, k, stem)?);
     }
@@ -305,7 +357,23 @@ pub fn export(p: &Project, name: &str, k: &Pick) -> Result<Vec<File>, String> {
         let (j, i) = if ends(".tmj") { tiled::write(p, m, short)? } else { ldtk::write(p, m, short)? };
         return Ok(vec![(name.into(), j.into_bytes()), (tiles, i.png()?)]);
     }
-    Err(format!("cannot write `{name}`: the name must end in .aseprite, .png, .gif, .tmj, .ldtk or .pix"))
+    if ends(".tres") {
+        let frames = format!("{base}-frames.png");
+        let (t, i) = godot::sprite(p, sprite(p, k, stem)?, &frames[cut..])?;
+        return Ok(vec![(name.into(), t.into_bytes()), (frames, i.png()?)]);
+    }
+    if ends(".tscn") {
+        let (tiles, things) = (format!("{base}-tiles.png"), format!("{base}-things.png"));
+        let (t, i, j) = godot::level(p, map(p, k, stem)?, &tiles[cut..], &things[cut..])?;
+        let mut l = vec![(name.into(), t.into_bytes()), (tiles, i.png()?)];
+        if let Some(j) = j {
+            l.push((things, j.png()?));
+        }
+        return Ok(l);
+    }
+    Err(format!(
+        "cannot write `{name}`: the name must end in .aseprite, .png, .gif, .tmj, .ldtk, .tres, .tscn, .inputs.json or .pix"
+    ))
 }
 
 fn everything(p: &Project, dir: &str, k: &Pick) -> Result<Vec<File>, String> {
@@ -374,6 +442,9 @@ pub fn report_text(r: &Report) -> String {
             "the goal cannot be reached".into()
         };
         let _ = writeln!(o, "map {}: {way}; the player gets to {} of {}", w.map, w.reached, n(w.places, "place"));
+    }
+    if !r.replay.is_empty() {
+        let _ = writeln!(o, "{}", r.replay);
     }
     if !r.sprites.is_empty() {
         let _ = write!(o, "{}, ", n(r.sprites.len(), "sprite"));

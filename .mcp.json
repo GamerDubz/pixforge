@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "pixforge": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "https://github.com/GamerDubz/pixforge/releases/download/v1.1.0/pixforge-npm.tgz",
+        "pixforge",
+        "mcp"
+      ]
+    }
+  }
+}

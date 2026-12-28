@@ -26,7 +26,7 @@ for (const c of [now, before]) {
   const { tools } = await c.listTools();
   assert.deepEqual(tools.map(t => t.name), ['spec', 'eval', 'lint', 'verify_map']);
   // About four characters to a token: this keeps the tools well under 1,000 tokens.
-  assert.ok(JSON.stringify(tools).length < 2800, `the tool list has grown to ${JSON.stringify(tools).length}`);
+  assert.ok(JSON.stringify(tools).length < 3300, `the tool list has grown to ${JSON.stringify(tools).length}`);
   const call = async (name, args = {}) => {
     const r = await c.callTool({ name, arguments: args });
     return { bad: r.isError === true, all: r.content, text: r.content[0].text };
@@ -50,6 +50,13 @@ for (const c of [now, before]) {
   assert.equal((await json('lint', { source: 'target/mcp/hero.aseprite' })).ok, true);
   assert.equal((await json('verify_map', { source: 'target/mcp/level1.tmj' })).maps[0].solved, true);
   assert.equal((await json('verify_map', { source: 'target/mcp/level1.tmj', player: '1x1 jump 1 gap 1' })).maps[0].solved, false);
+  await call('eval', { source: text, out: 'target/mcp/ref.sheet.png' });
+  assert.equal((await call('eval', { source: text, view: 'target/mcp/ref.sheet.png', sprite: 'coin' })).all[1].mimeType, 'image/png');
+  rmSync(dir + 'ref.sheet.png');
+  await call('eval', { source: text, out: 'target/mcp/level1.inputs.json' });
+  const keys = readFileSync(dir + 'level1.inputs.json', 'utf8');
+  for (const replay of ['target/mcp/level1.inputs.json', keys]) assert.match((await json('verify_map', { source: text, replay })).replay, /reach the goal/);
+  assert.equal((await json('verify_map', { source: text, replay: keys, player: '1x1 jump 1 gap 1' })).ok, false);
   assert.ok((await json('lint', { source: 'target/mcp/hero.aseprite', palette: 'gameboy' })).findings.some(f => f.code === 'off-palette'));
 
   // With an error nothing is written and what was there stays: not even when only the last file cannot be made.

@@ -13,6 +13,7 @@ node tests/web.mjs                              # the program and the WASM must 
 bash tests/npm.sh                               # the npm package
 npm ci --prefix tests && node tests/mcp.mjs     # the MCP server, with the official clients
 node bench/bench.mjs                            # speed, and whether any result changed
+python bench/guard.py                           # size, speed and memory against the best build so far
 ```
 
 `tests/formats.py` reads the written files with other programs. `.github/workflows/check.yml` shows what it needs.
@@ -24,9 +25,15 @@ node bench/bench.mjs                            # speed, and whether any result 
 - `web/pixforge.js`, `web/pixforge_bg.wasm`, `web/pixforge_bg.wasm.gz` and `web/examples` are part of the repository, so that `cargo install` works. Commit them when `build.sh` changes them.
 - `AGENTS.md` says which source file does what.
 
+## Size and speed
+
+`bench/limits.json` has the limits. Every check on GitHub stops when the program or the web build is too large. Speed and memory can only be
+compared on one computer: `python bench/guard.py` does that, and with `git config core.hooksPath .githooks` it runs before each push that
+changes the program. If a slowdown is worth it, say why in the commit and take the new build with `--accept`.
+
 ## Releasing
 
-Raise the version in `Cargo.toml` (under `workspace.package`, and the `=` versions of our own crates under `workspace.dependencies`) and in `npm/package.json`, run `bash build.sh`, commit, and push a tag with the same version:
+Raise the version in `Cargo.toml` (under `workspace.package`, and the `=` versions of our own crates under `workspace.dependencies`) and in `npm/package.json`, `.mcp.json` and both `plugin.json` (`node tests/plugin.mjs` checks them), run `bash build.sh`, commit, and push a tag with the same version:
 
 ```
 git tag v1.0.1 && git push origin master v1.0.1

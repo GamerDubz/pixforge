@@ -16,7 +16,9 @@ pixforge makes pixel art and tilemaps from text, checks them, and writes files f
   pixforge lint FILE...                craft mistakes in sprites (--palette FILE: only its colours are allowed)
   pixforge verify-map FILE...          can the levels be finished? (--player \"1x2 jump 3 gap 4\")
   pixforge export FILE -o OUT          .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
-  pixforge render FILE -o OUT.png      a picture to look at: all frames; --onion for motion, --path for a level
+                                       .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level)
+  pixforge render FILE -o OUT.png      a picture to look at: all frames; --onion for motion, --path for a level,
+                                       --beside REFERENCE.png to compare a sprite with a picture
   pixforge spec                        the pix-pipe language and the JSON output
   pixforge mcp                         serve AI agents over standard input and output
   pixforge serve [ADDRESS]             the web page, on this computer (127.0.0.1:8095)
@@ -25,6 +27,7 @@ FILE is pix-pipe text (.pix), .aseprite, .png, .tmj or .ldtk; - is standard inpu
 
   --sprite, --map, --tag NAME          which one, when there are several
   --scale N                            size of a pixel in render and .gif
+  --replay FILE                        verify-map also plays these inputs (.inputs.json)
   --strict                             exit with code 3 when something is wrong; export then writes nothing
   --json                               JSON instead of text
 
@@ -74,6 +77,8 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
     let (onion, path) = (a.contains("--onion"), a.contains("--path"));
     let mut opt = |k: &'static str| a.opt_value_from_str::<_, String>(k).map_err(|e| e.to_string());
     let palette = opt("--palette")?;
+    let replay = opt("--replay")?;
+    let beside = opt("--beside")?;
     let player = opt("--player")?.map(|s| pf_api::player(&s)).transpose()?;
     let scale = opt("--scale")?
         .map(|s| s.parse().ok().filter(|n| (1..=32).contains(n)).ok_or("--scale is a number from 1 to 32"))
@@ -116,6 +121,10 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
                     limit(&mut p, q)?;
                 }
                 let mut r = check(&p, what);
+                if let Some(q) = replay.as_ref().filter(|_| what == What::Maps) {
+                    let q = std::fs::read_to_string(q).map_err(|e| format!("cannot read {q}: {e}"))?;
+                    pf_api::replay(&p, &q, &pick, &mut r)?;
+                }
                 if rest.len() > 1 {
                     r.file.clone_from(f);
                 }
@@ -136,7 +145,7 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
         }
         "export" => {
             let p = one()?;
-            let mut out = out.ok_or("where to? -o OUT.aseprite, .png, .gif, .tmj, .ldtk, .pix, or -o FOLDER/")?;
+            let mut out = out.ok_or("where to? -o OUT.aseprite, .png, .gif, .tmj, .ldtk, .tres, .tscn, .pix, or -o FOLDER/")?;
             if std::path::Path::new(&out).is_dir() && !out.ends_with(['/', '\\']) {
                 out.push('/');
             }
@@ -161,7 +170,10 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
             } else {
                 pf_api::usual(&p, &pick)
             };
-            let b = pf_api::render(&p, v, &pick)?.png()?;
+            let b = match &beside {
+                Some(r) => pf_api::beside(&p, &files::read(r)?, &pick)?.png()?,
+                None => pf_api::render(&p, v, &pick)?.png()?,
+            };
             match out {
                 Some(f) if f.to_lowercase().ends_with(".png") => files::write(&[(f, b)])?,
                 Some(f) => return Err(format!("cannot write {f}: the name must end in .png")),

@@ -20,12 +20,15 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
       - run: bash build.sh
+      - name: The sizes must stay under the limits in bench/limits.json
+        run: $(command -v python || command -v python3) bench/guard.py --size
       - name: The program must stay under 2 MB
         run: bash tests/size.sh target/release 2000000
       - run: cargo test
       - run: cargo clippy --all-targets --workspace -- -D warnings
       - run: cargo fmt --check
       - run: node tests/web.mjs
+      - run: node tests/plugin.mjs
       - run: bash tests/npm.sh
       - run: npm ci --prefix tests && node tests/mcp.mjs
       - name: Files are read by other programs
@@ -34,6 +37,20 @@ jobs:
           python3 -m venv target/py && target/py/bin/pip install -q jsonschema pytiled-parser pillow
           curl -sSfL https://raw.githubusercontent.com/deepnight/ldtk/v1.5.3/docs/JSON_SCHEMA.json -o target/ldtk.json
           target/py/bin/python tests/formats.py target/release/pixforge target/ldtk.json
+  godot:
+    strategy:
+      matrix:
+        # The oldest that has what the files use, and the newest.
+        version: [4.3, 4.8]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release -p pixforge-cli
+      - run: |
+          name=Godot_v${{ matrix.version }}-stable_linux.x86_64
+          curl -sSfL "https://github.com/godotengine/godot/releases/download/${{ matrix.version }}-stable/$name.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP" && bash tests/godot.sh "$RUNNER_TEMP/$name"
   musl:
     strategy:
       matrix:

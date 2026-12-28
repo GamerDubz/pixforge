@@ -32,6 +32,20 @@ npx -p https://github.com/GamerDubz/pixforge/releases/latest/download/pixforge-n
 
 `pixforge serve` opens the web page on your computer: text on the left, pictures and findings on the right.
 
+### As a plugin for Claude Code or Codex
+
+The plugin has the MCP server and the skills that tell an agent how to work with it. It runs the npm package from the releases, so it needs Node 20 or newer and nothing else.
+
+```
+claude plugin marketplace add GamerDubz/pixforge
+claude plugin install pixforge@pixforge
+```
+
+```
+codex plugin marketplace add GamerDubz/pixforge
+codex plugin add pixforge@pixforge
+```
+
 ## Try it
 
 Half a slime in one flat colour. The pipes mirror it, spread five greens over it and draw the line around it:
@@ -108,6 +122,12 @@ Every finding has the layer, the frame, x and y, and what to do. For motion ther
 time. It walks, falls, climbs ladders and stands on one-way platforms. If your game has double jumps, wall jumps, moving platforms or slopes, a level can be possible
 although pixforge says it is not.
 
+**The way as keys:** `-o level1.inputs.json` writes what to press and where the player is after each tick, so an agent or a test can play the level.
+`-o level1.replay.gif` shows it, and `verify-map --replay level1.inputs.json` plays the keys again and names the step that goes wrong, for example after a
+change to the level.
+
+![The knight finishes the level](docs/replay.gif)
+
 ## Files
 
 | Format | Writes | Reads |
@@ -115,6 +135,8 @@ although pixforge says it is not.
 | `.aseprite` | layers, frames, tags, pivot as a slice, palette; levels with a tilemap layer | visible layers, frames, tags, pivots and tilemaps in RGBA, grayscale and indexed files |
 | Tiled `.tmj` | tile layer, tileset picture, spawn, goal and items as objects | orthogonal maps with CSV or uncompressed layers, tilesets in the map or as `.tsj` |
 | `.ldtk` | a project of LDtk 1.5.3 with tiles, IntGrid and entities | levels in one project file |
+| Godot `.tres` | `SpriteFrames` with the timing and loops of all tags, pivot and drawn box as metadata | |
+| Godot `.tscn` | a scene for Godot 4.3 or newer: tiles with collision shapes, one-way platforms, hazards and ladders on layers of their own, spawn, goal and items | |
 | `.png` | an atlas with JSON in Aseprite's own layout, or a sheet to look at | one sprite with one frame |
 | `.gif` | one animation, in its own timing | |
 
@@ -127,17 +149,19 @@ layers, groups, opacity, blend modes and other slices are not kept: a `note:` na
 pixforge eval FILE                       check sprites and levels
 pixforge lint FILE --palette pico8       only sprites, and only these colours
 pixforge verify-map FILE --player "1x2 jump 3 gap 4"
-pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .pix, or art/ for everything
+pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .tres .tscn .pix, or art/ for everything but Godot's
 pixforge render FILE -o sheet.png        a picture of all frames; --onion for motion, --path for a level
+pixforge render FILE --beside REFERENCE.png -o compare.png
 pixforge serve                           the web page, on this computer
 pixforge spec                            the language and the JSON output
 ```
 
 **In CI:** `--strict` exits with code 3 when something is wrong, `--json` prints one JSON object. `export --strict` then writes nothing.
 
-**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 471 tokens of
-context, and the language 613 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
-[skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it.
+**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 554 tokens of
+context, and the language 652 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
+[skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it, and
+[skills/pixel-reference/SKILL.md](skills/pixel-reference/SKILL.md) how to draw a sprite after a picture, round by round.
 
 **On a website:** put the folder `web` on any static host. Files stay in the browser.
 
@@ -152,14 +176,16 @@ program with the WASM. The parts are `pf-core` (the model), `pf-dsl`, `pf-lint`,
 ## How well it works
 
 - 28 sprites and 23 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
-- A second, slow and simple solver plays random levels. In 20,000 rounds it and the fast one never disagreed about what can be reached or where the player is stuck.
+- A second, slow and simple solver plays random levels. In 20,000 rounds it and the fast one never disagreed about what can be reached or where the player is stuck,
+  and the keys for every level that can be finished lead to the goal by the rules of both.
   (`ROUNDS=20000 cargo test --release -p pixforge-play`)
 - 19 files from Aseprite's own tests are read the same as by another reader, [asefile](https://crates.io/crates/asefile), and 300 random sprites come back unchanged from
   `.aseprite` and from text.
 - The written files are read by other programs: maps by pytiled-parser, `.ldtk` against the official JSON schema, pictures by Pillow (`tests/formats.py`).
 - The program, the WASM and the npm package give the same answers and the same files on all fixtures and examples.
 
-The files have not been opened by hand in Aseprite, Tiled, LDtk, Godot or Unity yet. If one of them complains, please [send the file](CONTRIBUTING.md).
+CI loads the Godot files in Godot 4.3 and 4.8 and asks its physics where the ground is (`tests/godot.sh`).
+The other files have not been opened by hand in Aseprite, Tiled, LDtk or Unity yet. If one of them complains, please [send the file](CONTRIBUTING.md).
 
 ## Benchmarks
 
@@ -168,25 +194,25 @@ the browser version, already loaded, in Node 24.
 
 | | Program | WASM |
 |---|---:|---:|
-| Start up, and print the language | 14.0 ms |  |
-| Check the example: 6 sprites, 1 level | 16.3 ms | 2.2 ms |
-| Check a level of 60 x 17 tiles | 14.8 ms | 0.5 ms |
-| Check a level of 200 x 20 tiles | 16.3 ms | 1.7 ms |
-| Check a level of 1,000 x 30 tiles | 24.2 ms | 7.9 ms |
-| Check 10 sprites, 32 x 32, 8 frames each | 25.1 ms | 14.1 ms |
-| Check 100 sprites, 32 x 32, 8 frames each | 126.2 ms | 137.5 ms |
-| Export the example to every format | 48.3 ms | 7.7 ms |
-| Onion skin of 10 sprites | 205.8 ms | 244.5 ms |
-| Size on disk (Windows) | 1.37 MB | 0.83 MB, 306 KB compressed |
+| Start up, and print the language | 14.2 ms |  |
+| Check the example: 6 sprites, 1 level | 16.7 ms | 2.2 ms |
+| Check a level of 60 x 17 tiles | 15.3 ms | 0.6 ms |
+| Check a level of 200 x 20 tiles | 17.2 ms | 1.9 ms |
+| Check a level of 1,000 x 30 tiles | 24.5 ms | 8.4 ms |
+| Check 10 sprites, 32 x 32, 8 frames each | 25.8 ms | 14.5 ms |
+| Check 100 sprites, 32 x 32, 8 frames each | 125.2 ms | 137.2 ms |
+| Export the example to every format | 48.7 ms | 8.0 ms |
+| Onion skin of 10 sprites | 213.5 ms | 249.5 ms |
+| Size on disk (Windows) | 1.41 MiB | 0.86 MiB, 329 KiB compressed |
 
 The level checker alone, without starting up or reading text:
 
 | Level | Time |
 |---|---:|
-| The example, 24 x 10 tiles | 0.24 ms |
+| The example, 24 x 10 tiles | 0.25 ms |
 | 60 x 17 tiles | 0.52 ms |
-| 200 x 20 tiles | 1.54 ms |
-| 1,000 x 30 tiles | 8.60 ms |
+| 200 x 20 tiles | 1.61 ms |
+| 1,000 x 30 tiles | 8.74 ms |
 
 Run `node bench/bench.mjs` after building. It also checks that no result has changed; every sample is in `bench/results.json`. The levels and sprites are made by
 `bench/inputs.mjs`.

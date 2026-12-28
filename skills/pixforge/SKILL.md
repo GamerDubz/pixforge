@@ -14,8 +14,12 @@ Works through the command line, or through the MCP tools `spec`, `eval`, `lint` 
    Correct those places and run it again. To change a few pixels, add `draw NAME FRAME at X,Y` and only the rows that change.
 4. Look at it: `pixforge render FILE -o sheet.png`, with `--onion` for motion (red was there before, blue comes next) and `--path` for a level with the way through it.
    Numbers cannot say whether a knight looks like a knight. Open the picture, and correct what looks wrong.
-5. Write the files: `pixforge export --strict FILE -o hero.aseprite`, `-o level1.tmj`, `-o level1.ldtk`, `-o atlas.png`, or `-o art/` for everything. With an error nothing is written.
+5. Write the files: `pixforge export --strict FILE -o hero.aseprite`, `-o level1.tmj`, `-o level1.ldtk`, `-o atlas.png`, or `-o art/` for everything.
+   For Godot: `-o hero.tres` and `-o level1.tscn`. With an error nothing is written.
+6. To show or test how a level is finished: `-o level1.inputs.json` has the keys to hold and the place after each tick, `-o level1.replay.gif` is a film of it.
+   `verify-map FILE --replay level1.inputs.json` plays the keys again.
 
+- To draw after a picture, use the skill `pixel-reference`.
 - Exit code 2: the text could not be read. The message has the line and what was expected. With MCP the call fails with the same message.
 - `lint art.aseprite --palette pico8` and `verify-map level.tmj --player "1x2 jump 3 gap 4"` check files that people made. Read-only: do not export over them unless asked.
 - `player` must be what the game really does: `jump` is the highest step in tiles, `gap` the widest hole. Look them up in the game's code, or ask.

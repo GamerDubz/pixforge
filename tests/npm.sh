@@ -15,6 +15,9 @@ run verify-map --strict out/level1.tmj | grep -q '"solved":true'
 run lint out/hero.aseprite | grep -q '"ok":true'
 run eval "$root/crates/pf-io/tests/aseprite/groups2.aseprite" | grep -q '"notes":\['
 run render hero.pix --onion -o o.png > /dev/null; [ -s o.png ]
+run export hero.pix -o level1.inputs.json > /dev/null; run verify-map --strict hero.pix --replay level1.inputs.json | grep -q 'reach the goal'
+run export hero.pix -o hero.tres > /dev/null; grep -q SpriteFrames hero.tres; [ -s hero-frames.png ]
+run render hero.pix --sprite hero --beside o.png -o b.png > /dev/null; [ -s b.png ]
 code=0; run export --strict broken.pix -o no/ 2> /dev/null || code=$?; [ $code = 3 ]; [ ! -e no ]
 code=0; run eval gone.pix 2> /dev/null || code=$?; [ $code = 2 ]
 [ "$(run spec | tr -d '\r')" = "$(tr -d '\r' < "$root/crates/pf-dsl/src/spec.txt")" ]
