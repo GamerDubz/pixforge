@@ -34,7 +34,7 @@ npx -p https://github.com/GamerDubz/pixforge/releases/latest/download/pixforge-n
 
 ### As a plugin for Claude Code or Codex
 
-The plugin has the MCP server and the skills that tell an agent how to work with it. It runs the npm package from the releases, so it needs Node 20 or newer and nothing else.
+The plugin has the MCP server and the skills that tell an agent how to work with it. It needs the program: `pixforge` must be on the PATH, as `cargo install pixforge-cli` puts it.
 
 ```
 claude plugin marketplace add GamerDubz/pixforge
