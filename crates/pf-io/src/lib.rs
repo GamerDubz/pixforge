@@ -105,7 +105,7 @@ impl Tileset {
 }
 
 /// Turns any name into one that pix-pipe can write.
-fn clean(name: &str, taken: &[String]) -> String {
+pub fn clean(name: &str, taken: &[String]) -> String {
     let mut n: String = name.trim().chars().map(|c| if c.is_alphanumeric() || "_-.".contains(c) { c } else { '_' }).collect();
     if n.is_empty() || n.starts_with('.') {
         n.insert(0, '_');

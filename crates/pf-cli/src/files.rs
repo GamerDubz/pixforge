@@ -30,6 +30,11 @@ pub fn load(path: &str, player: Option<Player>) -> Result<Project, String> {
     pf_api::load(path, &read(path)?, player, &near).map_err(|e| if path == "-" { e } else { format!("{path}: {e}") })
 }
 
+/// The real pixels of an AI's picture.
+pub fn snap(path: &str, how: &str, colors: Option<usize>) -> Result<Project, String> {
+    pf_api::snap(path, &read(path)?, how, colors).map_err(|e| if path == "-" { e } else { format!("{path}: {e}") })
+}
+
 pub fn write(files: &[File]) -> Result<(), String> {
     let temp = |name: &str| format!("{name}.{}.tmp", std::process::id());
     let clean = || files.iter().for_each(|f| drop(std::fs::remove_file(temp(&f.0))));

@@ -18,6 +18,8 @@ run render hero.pix --onion -o o.png > /dev/null; [ -s o.png ]
 run export hero.pix -o level1.inputs.json > /dev/null; run verify-map --strict hero.pix --replay level1.inputs.json | grep -q 'reach the goal'
 run export hero.pix -o hero.tres > /dev/null; grep -q SpriteFrames hero.tres; [ -s hero-frames.png ]
 run render hero.pix --sprite hero --beside o.png -o b.png > /dev/null; [ -s b.png ]
+run export "$root/fixtures/pictures/knight.png" --snap auto -o knight.pix > /dev/null; grep -q '^sprite knight 12x17' knight.pix
+run lint hero.pix --style slime.pix | grep -q '"code":"style-outline"'
 code=0; run export --strict broken.pix -o no/ 2> /dev/null || code=$?; [ $code = 3 ]; [ ! -e no ]
 code=0; run eval gone.pix 2> /dev/null || code=$?; [ $code = 2 ]
 [ "$(run spec | tr -d '\r')" = "$(tr -d '\r' < "$root/crates/pf-dsl/src/spec.txt")" ]

@@ -10,6 +10,9 @@ pub use pf_play::Step;
 use pf_play::{Verdict, verify};
 use serde::{Deserialize, Serialize};
 
+mod snap;
+mod style;
+
 /// Gives the content of a file that another one refers to.
 pub type Find<'a> = &'a dyn Fn(&str) -> Result<String, String>;
 
@@ -52,6 +55,11 @@ pub struct Way {
 }
 
 impl Report {
+    fn settle(&mut self) {
+        self.findings.sort_by_key(|f| f.level);
+        self.ok = self.findings.iter().all(|f| f.level == Level::Info || (f.level == Level::Warning && f.sprite.is_empty()));
+    }
+
     pub fn errors(&self) -> usize {
         self.findings.iter().filter(|f| f.level == Level::Error).count()
     }
@@ -90,9 +98,17 @@ pub fn check(p: &Project, what: What) -> Report {
             r.maps.push(Way { map, solved, jumps, path, reached, places });
         }
     }
-    r.findings.sort_by_key(|f| f.level);
-    r.ok = r.findings.iter().all(|f| f.level == Level::Info || (f.level == Level::Warning && f.sprite.is_empty()));
+    r.settle();
     r
+}
+
+/// Adds to the report where the sprites do not fit to those of `like`, and what their style is.
+pub fn style(p: &Project, like: &Project, r: &mut Report) -> Result<(), String> {
+    let (findings, notes) = style::style(p, like)?;
+    r.findings.extend(findings);
+    r.notes.extend(notes);
+    r.settle();
+    Ok(())
 }
 
 /// What the player presses on one way through a level, for a person or an agent to repeat.
@@ -167,6 +183,28 @@ pub fn load(name: &str, data: &[u8], player: Option<Player>, find: Find) -> Resu
         p.maps.iter_mut().for_each(|m| m.player = q);
     }
     Ok(p)
+}
+
+/// Reads the real pixels of a picture that only looks like pixel art. `how` is `auto`, or how many pixels tall the figure is.
+pub fn snap(name: &str, data: &[u8], how: &str, colors: Option<usize>) -> Result<Project, String> {
+    let height = match how.trim() {
+        "auto" => None,
+        n => Some(
+            n.parse()
+                .ok()
+                .filter(|n| (4..=1024).contains(n))
+                .ok_or("`snap` is auto, or the height of the figure in pixels, from 4 to 1024")?,
+        ),
+    };
+    let colors = colors.unwrap_or(32);
+    if !(2..=255).contains(&colors) {
+        return Err("`colors` is a number from 2 to 255".into());
+    }
+    if !data.starts_with(b"\x89PNG") {
+        return Err("`snap` reads .png pictures only".into());
+    }
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    snap::snap(data, file.split('.').next().unwrap_or(file), height, colors)
 }
 
 /// Marks every pixel whose colour is not in another palette.

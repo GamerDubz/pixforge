@@ -7,14 +7,18 @@
 use pf_api::{Pick, View, What, core::*};
 use wasm_bindgen::prelude::*;
 
-fn json(p: &Project, what: Option<String>) -> Result<String, String> {
+fn json(p: &Project, what: Option<String>, like: Option<&Project>) -> Result<String, String> {
     let what = match what.as_deref() {
         None => What::All,
         Some("sprites") => What::Sprites,
         Some("maps") => What::Maps,
         Some(w) => return Err(format!("`{w}` is not sprites or maps")),
     };
-    serde_json::to_string(&pf_api::check(p, what)).map_err(|e| e.to_string())
+    let mut r = pf_api::check(p, what);
+    if let Some(q) = like {
+        pf_api::style(p, q, &mut r)?;
+    }
+    serde_json::to_string(&r).map_err(|e| e.to_string())
 }
 
 /// The language and the results, in short.
@@ -32,7 +36,7 @@ pub fn version() -> String {
 /// The same JSON as `pixforge eval --json`; with `sprites` or `maps`, that of `lint` or `verify-map`.
 #[wasm_bindgen]
 pub fn check(source: &str, what: Option<String>) -> Result<String, String> {
-    json(&pf_api::text(source)?, what)
+    json(&pf_api::text(source)?, what, None)
 }
 
 /// Reads an `.aseprite`, `.png`, `.tmj`, `.ldtk` or `.pix` file and gives it back as pix-pipe text.
@@ -42,12 +46,29 @@ pub fn read(name: &str, data: &[u8]) -> Result<String, String> {
     Ok(pf_api::print(&pf_api::load(name, data, None, &find)?))
 }
 
-/// The same JSON for a file. `player` is like `1x2 jump 3 gap 4`. Only here are stray colours and opacities found.
+/// Reads the real pixels of a PNG that an AI made to look like pixel art, as pix-pipe text. `how` is `auto`, or how many pixels tall
+/// the figure is.
 #[wasm_bindgen]
-pub fn check_file(name: &str, data: &[u8], what: Option<String>, player: Option<String>) -> Result<String, String> {
+pub fn snap(name: &str, data: &[u8], how: &str, colors: Option<usize>) -> Result<String, String> {
+    Ok(pf_api::print(&pf_api::snap(name, data, how, colors)?))
+}
+
+/// The same JSON for a file. `player` is like `1x2 jump 3 gap 4`. Only here are stray colours and opacities found.
+/// With `like` and its name, a second file, it also has where the sprites do not match the sprites of that one.
+#[wasm_bindgen]
+pub fn check_file(
+    name: &str,
+    data: &[u8],
+    what: Option<String>,
+    player: Option<String>,
+    like_name: Option<String>,
+    like: Option<Vec<u8>>,
+) -> Result<String, String> {
     let player = player.map(|p| pf_api::player(&p)).transpose()?;
     let find = |n: &str| Err(format!("this file needs {n}: embed the tileset in the map"));
-    json(&pf_api::load(name, data, player, &find)?, what)
+    let p = pf_api::load(name, data, player, &find)?;
+    let like = like.map(|l| pf_api::load(&like_name.unwrap_or_default(), &l, None, &find)).transpose()?;
+    json(&p, what, like.as_ref())
 }
 
 /// The report on the levels of a file after playing inputs, the text of an `.inputs.json`; `replay` in it says what came of them.

@@ -383,8 +383,11 @@ pub fn read_png(data: &[u8], name: &str) -> Result<Project, String> {
         g.set(x, y, r.color(c, 0, 0, x, y));
     }
     // A picture has no palette that a colour could be missing from, unless there are too many.
+    let mut notes = vec![];
     if r.palette.len() < 255 {
         r.strays.retain(|s| s.kind != StrayKind::Color);
+    } else {
+        notes.push("too many colours for pixel art: if an image model made this picture, `snap` reads its real pixels".into());
     }
     let s = Sprite {
         name: clean(name, &[]),
@@ -398,5 +401,5 @@ pub fn read_png(data: &[u8], name: &str) -> Result<Project, String> {
         tile: false,
         line: 0,
     };
-    Ok(Project { palette: r.palette, sprites: vec![s], ..Default::default() })
+    Ok(Project { palette: r.palette, sprites: vec![s], notes, ..Default::default() })
 }

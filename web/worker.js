@@ -1,5 +1,5 @@
 // Does the work away from the page, so that typing never waits.
-import init, { check, render, gif, export_files, read, version } from './pixforge.js';
+import init, { check, render, gif, export_files, read, snap, version } from './pixforge.js';
 
 const ready = init().then(() => version());
 const png = b => new Blob([b], { type: 'image/png' });
@@ -21,7 +21,12 @@ const jobs = {
       sheet: !sprites.length ? null : onion && moving.length ? png(render(source, 'onion')) : png(render(source, 'sheet')),
     };
   },
-  read: ({ name, data }) => read(name, new Uint8Array(data)),
+  read({ name, data }) {
+    const b = new Uint8Array(data), text = read(name, b);
+    // A picture by an image model: its real pixels, if they can be found.
+    if (/^# note: too many colours/m.test(text)) try { return snap(name, b, 'auto'); } catch { /* then as it is */ }
+    return text;
+  },
   save({ source, name, sprite, map }) {
     const f = export_files(source, name, sprite, map);
     return Array.from({ length: f.length }, (_, i) => ({ name: f.name(i), data: f.data(i) }));

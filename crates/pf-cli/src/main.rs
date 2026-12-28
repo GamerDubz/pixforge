@@ -13,7 +13,8 @@ const HELP: &str = "\
 pixforge makes pixel art and tilemaps from text, checks them, and writes files for game engines.
 
   pixforge eval FILE...                check everything: sprites and levels
-  pixforge lint FILE...                craft mistakes in sprites (--palette FILE: only its colours are allowed)
+  pixforge lint FILE...                craft mistakes in sprites (--palette FILE: only its colours are allowed;
+                                       --style FILE: do they look like the sprites in there?)
   pixforge verify-map FILE...          can the levels be finished? (--player \"1x2 jump 3 gap 4\")
   pixforge export FILE -o OUT          .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
                                        .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level)
@@ -27,6 +28,8 @@ FILE is pix-pipe text (.pix), .aseprite, .png, .tmj or .ldtk; - is standard inpu
 
   --sprite, --map, --tag NAME          which one, when there are several
   --scale N                            size of a pixel in render and .gif
+  --snap auto                          FILE is a .png that an AI made to look like pixel art: read its real pixels;
+                                       --snap 48 when the figure is 48 pixels tall; --colors N at most (32)
   --replay FILE                        verify-map also plays these inputs (.inputs.json)
   --strict                             exit with code 3 when something is wrong; export then writes nothing
   --json                               JSON instead of text
@@ -79,6 +82,15 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
     let palette = opt("--palette")?;
     let replay = opt("--replay")?;
     let beside = opt("--beside")?;
+    let snap = opt("--snap")?;
+    let style = opt("--style")?;
+    if style.is_some() && !matches!(cmd, "eval" | "lint") {
+        return Err("--style goes with eval and lint".into());
+    }
+    let colors = opt("--colors")?.map(|s| s.parse().map_err(|_| "--colors is a number from 2 to 255")).transpose()?;
+    if colors.is_some() && snap.is_none() {
+        return Err("--colors goes with --snap".into());
+    }
     let player = opt("--player")?.map(|s| pf_api::player(&s)).transpose()?;
     let scale = opt("--scale")?
         .map(|s| s.parse().ok().filter(|n| (1..=32).contains(n)).ok_or("--scale is a number from 1 to 32"))
@@ -93,8 +105,12 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
         }
         rest.push(x);
     }
+    let load = |f: &str| match &snap {
+        Some(how) => files::snap(f, how, colors),
+        None => files::load(f, player),
+    };
     let one = || match &rest[..] {
-        [f] => files::load(f, player),
+        [f] => load(f),
         [] => Err("which file?".into()),
         _ => Err("give one file".into()),
     };
@@ -109,9 +125,10 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
             if rest.is_empty() {
                 return Err("which file?".into());
             }
+            let like = style.as_ref().map(|f| files::load(f, None).map(|p| (f, p))).transpose()?;
             let mut l: Vec<Report> = vec![];
             for f in &rest {
-                let mut p = files::load(f, player)?;
+                let mut p = load(f)?;
                 match what {
                     What::Sprites if p.sprites.is_empty() => return Err(format!("{f}: there is no sprite in this file")),
                     What::Maps if p.maps.is_empty() => return Err(format!("{f}: there is no map in this file")),
@@ -124,6 +141,9 @@ fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
                 if let Some(q) = replay.as_ref().filter(|_| what == What::Maps) {
                     let q = std::fs::read_to_string(q).map_err(|e| format!("cannot read {q}: {e}"))?;
                     pf_api::replay(&p, &q, &pick, &mut r)?;
+                }
+                if let Some((f, q)) = &like {
+                    pf_api::style(&p, q, &mut r).map_err(|e| format!("{f}: {e}"))?;
                 }
                 if rest.len() > 1 {
                     r.file.clone_from(f);

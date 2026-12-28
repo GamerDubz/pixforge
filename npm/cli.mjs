@@ -3,18 +3,19 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { beside, checkFile, exportFiles, gif, read, render, replay, spec, version } from './index.mjs';
+import { beside, check, checkFile, checkStyle, exportFiles, gif, read, render, replay, snap, spec, version } from './index.mjs';
 
 const HELP = `pixforge ${version()} (Node)
 
   pixforge eval FILE                 check everything: sprites and levels; prints JSON
-  pixforge lint FILE                 craft mistakes in sprites
+  pixforge lint FILE                 craft mistakes in sprites; --style FILE: do they look like the sprites in there?
   pixforge verify-map FILE           can the levels be finished? (--player "1x2 jump 3 gap 4", --replay FILE.inputs.json)
   pixforge export FILE -o OUT        .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
                                      .tres .tscn (Godot), .inputs.json .replay.gif (keys that finish a level)
   pixforge render FILE -o OUT.png    a picture of all frames; --onion for motion, --path for a level, --beside REFERENCE.png
   pixforge spec                      the pix-pipe language and the JSON output
 
+--snap auto reads the real pixels of a .png that an AI made to look like pixel art; --snap 48 when the figure is 48 pixels tall; --colors N.
 --sprite, --map and --tag choose one, --scale is the size of a pixel. --strict exits with code 3 when something is wrong.
 The native program also has --palette, text output, an MCP server and the web page.`;
 
@@ -23,7 +24,7 @@ function main() {
     allowPositionals: true,
     options: {
       strict: { type: 'boolean' }, json: { type: 'boolean' }, onion: { type: 'boolean' }, path: { type: 'boolean' },
-      sprite: { type: 'string' }, map: { type: 'string' }, tag: { type: 'string' }, scale: { type: 'string' }, player: { type: 'string' }, replay: { type: 'string' }, beside: { type: 'string' },
+      sprite: { type: 'string' }, map: { type: 'string' }, tag: { type: 'string' }, scale: { type: 'string' }, player: { type: 'string' }, replay: { type: 'string' }, beside: { type: 'string' }, snap: { type: 'string' }, style: { type: 'string' }, colors: { type: 'string' },
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'V' }, out: { type: 'string', short: 'o' },
     },
   });
@@ -35,7 +36,12 @@ function main() {
   if (!file) throw new Error('which file?');
   if (more) throw new Error('give one file');
   const data = readFileSync(file === '-' ? 0 : file);
-  const report = () => checkFile(file, data, part[cmd], o.player);
+  if (o.colors !== undefined && !(o.snap && /^\d+$/.test(o.colors))) throw new Error(o.snap ? '--colors is a number from 2 to 255' : '--colors goes with --snap');
+  const real = o.snap === undefined ? undefined : snap(file, data, o.snap, { colors: o.colors && +o.colors });
+  if (o.style !== undefined && cmd !== 'eval' && cmd !== 'lint') throw new Error('--style goes with eval and lint');
+  const report = () => o.style !== undefined
+    ? checkStyle(real === undefined ? file : 'x.pix', real === undefined ? data : Buffer.from(real), o.style, readFileSync(o.style), { what: part[cmd], player: o.player })
+    : real === undefined ? checkFile(file, data, part[cmd], o.player) : check(real, part[cmd]);
   if (cmd in part) {
     const r = o.replay && cmd === 'verify-map' ? replay(file, data, readFileSync(o.replay, 'utf8'), { player: o.player, map: o.map }) : report();
     process.stdout.write(JSON.stringify(r) + '\n');
@@ -49,7 +55,7 @@ function main() {
     const r = report();
     if (!r.ok) { console.error(JSON.stringify(r)); process.exitCode = 3; if (cmd === 'export') return; }
   }
-  const source = read(file, data);
+  const source = real ?? read(file, data);
   for (const l of source.match(/^# note: .*/gm) ?? []) console.error(l.slice(2));
   let files;
   if (cmd === 'render') {

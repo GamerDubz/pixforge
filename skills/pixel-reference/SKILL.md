@@ -14,7 +14,9 @@ difference" until nothing large is left. The language and the checks are in the 
 - Use the user's picture. Crop it to the one figure or tile that is meant, with the background removed or plain. Never write over the original.
 - Without a picture: generate one if you have an image tool, and ask for a game sprite at the wanted size, seen from the side, on a plain background. Without such a tool, stop and ask the user for a picture.
 - Only use pictures that the user gave or that you made for this. Do not copy a sprite from somebody's game.
-- Settle the size (16x16, 32x32...), the palette and the facing before you draw. Take them from the project when it has sprites already.
+- If an image model made it and it shows square blocks, try `pixforge export .pixel-reference/target.png --snap auto -o first.pix`. It reads the real pixels, and
+  the size and colours with them. Start from that file and only correct it. If it says that there is no grid, or the result looks wrong, draw as below.
+- Settle the size (16x16, 32x32...), the palette and the facing before you draw. Take them from the project when it has sprites already, and check with `lint --style` that the new one fits to them.
 
 ## 2. Draw and compare
 

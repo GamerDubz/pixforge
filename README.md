@@ -128,6 +128,41 @@ change to the level.
 
 ![The knight finishes the level](docs/replay.gif)
 
+## One style for all sprites
+
+`--style` compares sprites with finished ones that they have to match, and says what the style is. A file that is its own style shows the odd one out:
+
+```
+$ pixforge lint hero.pix --style hero.pix
+warn  flag frame 1 (4, 0): this has no outline; the style has an outline in one colour (#1a1c2c) [style-outline]
+      fix: add it with the pipe `outline`
+note: the style, from 3 sprites: an outline in one colour (#1a1c2c), light from the left, up to 7 colours in a sprite, figures 9 to 17 pixels tall
+```
+
+| Compared | It speaks up when |
+|---|---|
+| style-outline | the outline is missing, is there although the style has none, or has another colour |
+| style-color | a colour is not in the style; it names the nearest that is |
+| style-light | the light comes from the other side, left or right |
+| style-count | there are many more colours than in any sprite of the style |
+| style-size | the figure is much smaller or larger (only a note) |
+
+What two of three sprites share is their outline; what differs between them is not compared.
+It looks at the first frame, and at all frames for colours. It does not know light from above or below, nor whether two faces are drawn alike: look at them for that.
+
+## Pictures by image models
+
+An image model paints pictures that only look like pixel art: the blocks are uneven and have thousands of colours. `--snap auto` finds the blocks, takes one
+colour for each, removes a plain background with its fringe, and merges the colours to 32 at most, or `--colors N`:
+
+```
+pixforge export knight.png --snap auto -o knight.pix
+```
+
+It says which size it read. Look at the result, as a size can be off by a few pixels: `--snap 48` reads it again with a figure 48 pixels tall. When it cannot
+see a grid, as in a painting, it says so and makes nothing. The whole picture becomes one sprite with one frame; it does not cut a sheet into frames.
+The web page does this by itself for a picture with too many colours, if it sees a grid.
+
 ## Files
 
 | Format | Writes | Reads |
@@ -148,18 +183,20 @@ layers, groups, opacity, blend modes and other slices are not kept: a `note:` na
 ```
 pixforge eval FILE                       check sprites and levels
 pixforge lint FILE --palette pico8       only sprites, and only these colours
+pixforge lint FILE --style hero.pix      do they look like the sprites in there?
 pixforge verify-map FILE --player "1x2 jump 3 gap 4"
 pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .tres .tscn .pix, or art/ for everything but Godot's
 pixforge render FILE -o sheet.png        a picture of all frames; --onion for motion, --path for a level
 pixforge render FILE --beside REFERENCE.png -o compare.png
 pixforge serve                           the web page, on this computer
+pixforge export AI.png --snap auto -o hero.pix     the real pixels of an AI's picture
 pixforge spec                            the language and the JSON output
 ```
 
 **In CI:** `--strict` exits with code 3 when something is wrong, `--json` prints one JSON object. `export --strict` then writes nothing.
 
-**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 554 tokens of
-context, and the language 652 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
+**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 630 tokens of
+context, and the language 671 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
 [skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it, and
 [skills/pixel-reference/SKILL.md](skills/pixel-reference/SKILL.md) how to draw a sprite after a picture, round by round.
 
@@ -203,7 +240,7 @@ the browser version, already loaded, in Node 24.
 | Check 100 sprites, 32 x 32, 8 frames each | 125.2 ms | 137.2 ms |
 | Export the example to every format | 48.7 ms | 8.0 ms |
 | Onion skin of 10 sprites | 213.5 ms | 249.5 ms |
-| Size on disk (Windows) | 1.41 MiB | 0.86 MiB, 329 KiB compressed |
+| Size on disk (Windows) | 1.45 MiB | 0.89 MiB, 340 KiB compressed |
 
 The level checker alone, without starting up or reading text:
 
@@ -219,5 +256,5 @@ Run `node bench/bench.mjs` after building. It also checks that no result has cha
 
 ## License
 
-MIT. The files in `crates/pf-io/tests/aseprite` come from the tests of Aseprite, under their own [MIT license](crates/pf-io/tests/aseprite/LICENSE). To help, see
+MIT. Reading the pictures of image models follows [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) (MIT, see [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY)). The files in `crates/pf-io/tests/aseprite` come from the tests of Aseprite, under their own [MIT license](crates/pf-io/tests/aseprite/LICENSE). To help, see
 [CONTRIBUTING.md](CONTRIBUTING.md).

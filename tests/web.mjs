@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { beside, check, check_file, export_files, gif, initSync, read, render, replay, spec } from '../web/pixforge.js';
+import { beside, check, check_file, export_files, gif, initSync, read, render, replay, snap, spec } from '../web/pixforge.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const exe = root + 'target/release/pixforge' + (process.platform === 'win32' ? '.exe' : '');
@@ -18,7 +18,7 @@ function native(...args) {
   return r.stdout;
 }
 // The program puts the name of the file before a message.
-const run = f => { try { return Buffer.from(f()); } catch (e) { return Buffer.from('error: ' + (e.message ?? e).replace(/^\S+\.pix: /, '')); } };
+const run = f => { try { return Buffer.from(f()); } catch (e) { return Buffer.from('error: ' + (e.message ?? e).replace(/^\S+\.(pix|png): /, '')); } };
 let n = 0;
 function same(what, a, b) {
   const [x, y] = [run(a), run(b)];
@@ -56,6 +56,14 @@ assert.equal(JSON.parse(replay('hero.pix', Buffer.from(text), keys, '1x1 jump 1 
 for (const f of ['hero.aseprite', 'level1.tmj', 'level1.ldtk', 'atlas.png']) {
   const p = dir + 'all/' + f;
   same(f, () => native('eval', '--json', p), () => check_file(f, readFileSync(p)) + '\n');
+}
+const knight = root + 'fixtures/pictures/knight.png';
+for (const [how, colors] of [['auto'], ['auto', 6], ['30'], ['99999']]) {
+  same('snap ' + how, () => { native('export', knight, '--snap', how, ...colors ? ['--colors', `${colors}`] : [], '-o', 'x.pix'); return readFileSync(dir + 'x.pix'); }, () => snap('knight.png', readFileSync(knight), how, colors));
+}
+for (const [a, b] of [['slime', 'hero'], ['hero', 'slime'], ['hero', 'hero'], ['broken', 'hero']]) {
+  const [x, y] = [a, b].map(f => root + `examples/${f}.pix`);
+  same(`style ${a} ${b}`, () => native('lint', '--json', x, '--style', y), () => check_file('a.pix', readFileSync(x), 'sprites', undefined, 'b.pix', readFileSync(y)) + '\n');
 }
 same('spec', () => native('spec'), spec);
 for (const f of readdirSync(root + 'examples')) assert.equal(readFileSync(root + 'web/examples/' + f, 'utf8'), readFileSync(root + 'examples/' + f, 'utf8'), f);

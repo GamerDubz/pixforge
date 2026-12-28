@@ -19,6 +19,10 @@ Works through the command line, or through the MCP tools `spec`, `eval`, `lint` 
 6. To show or test how a level is finished: `-o level1.inputs.json` has the keys to hold and the place after each tick, `-o level1.replay.gif` is a film of it.
    `verify-map FILE --replay level1.inputs.json` plays the keys again.
 
+- A picture by an image model that looks like pixel art: `pixforge export AI.png --snap auto -o hero.pix` reads its real pixels (MCP: `eval` with `snap`).
+  Open the result next to the picture. If it looks squashed or too fine, give the height of the figure, such as `--snap 48`. Without a grid it says so: then draw it.
+- When the project has sprites already: `pixforge lint NEW.pix --style OLD.pix` (MCP: `lint` with `style`) says where the new ones differ in outline, colours,
+  side of the light and size. Its first `note` describes the style: run it once with the old file as both, before you draw. A boss may be larger, and a glow may have no outline: keep what is meant so.
 - To draw after a picture, use the skill `pixel-reference`.
 - Exit code 2: the text could not be read. The message has the line and what was expected. With MCP the call fails with the same message.
 - `lint art.aseprite --palette pico8` and `verify-map level.tmj --player "1x2 jump 3 gap 4"` check files that people made. Read-only: do not export over them unless asked.

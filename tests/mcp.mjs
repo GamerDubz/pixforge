@@ -59,6 +59,12 @@ for (const c of [now, before]) {
   assert.equal((await json('verify_map', { source: text, replay: keys, player: '1x1 jump 1 gap 1' })).ok, false);
   assert.ok((await json('lint', { source: 'target/mcp/hero.aseprite', palette: 'gameboy' })).findings.some(f => f.code === 'off-palette'));
 
+  for (const style of ['examples/slime.pix', readFileSync(root + 'examples/slime.pix', 'utf8')]) {
+    const r = await json('lint', { source: text, style });
+    assert.ok(r.findings.some(f => f.code === 'style-outline' && f.sprite === 'flag'));
+    assert.match(r.notes[0], /^the style, from 1 sprite: an outline in one colour/);
+  }
+
   // With an error nothing is written and what was there stays: not even when only the last file cannot be made.
   writeFileSync(dir + 'keep.pix', 'old');
   const broken = readFileSync(root + 'examples/broken.pix', 'utf8');
@@ -66,6 +72,11 @@ for (const c of [now, before]) {
   assert.ok((await call('eval', { source: text, out: 'target/mcp/keep.pix,target/mcp/x.bmp' })).bad);
   assert.equal(readFileSync(dir + 'keep.pix', 'utf8'), 'old');
   assert.ok(!existsSync(dir + 'x.bmp'));
+
+  // A picture that only looks like pixel art.
+  const knight = await json('eval', { source: 'fixtures/pictures/knight.png', snap: 'auto', out: 'target/mcp/knight.pix' });
+  assert.deepEqual([knight.sprites[0].w, knight.sprites[0].h], [12, 17]);
+  rmSync(dir + 'knight.pix');
 
   // A correction on top of a file.
   writeFileSync(dir + 'dot.pix', 'palette k=#000000\nsprite dot 4x4\n|k...\n|....\n|....\n|...k\n');

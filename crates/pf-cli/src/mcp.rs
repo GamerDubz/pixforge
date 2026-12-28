@@ -32,12 +32,25 @@ const TOOLS: &[Tool] = &[
                 false,
             ),
             ("sprite", "Which one, for a reference", false),
+            (
+                "snap",
+                "The source is a .png that an AI made to look like pixel art: `auto` reads its real pixels, or give the height of the figure in pixels",
+                false,
+            ),
         ],
     },
     Tool {
         name: "lint",
         about: "Craft mistakes in sprites, with exact layer, frame, x and y: doubled corners, jaggies, stray pixels and colours, cut edges, drifting pivots, jumping loops.",
-        args: &[SOURCE, ("palette", "Only these colours are allowed: pico8, sweetie16, gameboy, or a file", false)],
+        args: &[
+            SOURCE,
+            ("palette", "Only these colours are allowed: pico8, sweetie16, gameboy, or a file", false),
+            (
+                "style",
+                "Text or path of finished sprites: also say where these do not match their outline, light, colours and size",
+                false,
+            ),
+        ],
     },
     Tool {
         name: "verify_map",
@@ -77,7 +90,11 @@ fn json(v: &impl serde::Serialize) -> Result<Vec<Content>, String> {
 
 fn eval(a: &Value) -> Result<Vec<Content>, String> {
     let arg = |k: &str| a[k].as_str().unwrap_or("").trim();
-    let p = load(a["source"].as_str().unwrap_or(""), a["add"].as_str().unwrap_or(""), None)?;
+    let p = match arg("snap") {
+        "" => load(a["source"].as_str().unwrap_or(""), a["add"].as_str().unwrap_or(""), None)?,
+        _ if !arg("add").is_empty() => return Err("`add` does not go with `snap`: write a .pix file first".into()),
+        how => files::snap(arg("source"), how, None)?,
+    };
     let pick = Pick::default();
     let beside = arg("view").to_lowercase().ends_with(".png");
     let view = match arg("view") {
@@ -127,7 +144,12 @@ pub fn serve() -> Result<(), String> {
                 if !arg("palette").is_empty() {
                     limit(&mut p, arg("palette"))?;
                 }
-                json(&check(&p, What::Sprites))
+                let mut r = check(&p, What::Sprites);
+                if !arg("style").is_empty() {
+                    let like = load(arg("style"), "", None).map_err(|e| format!("style: {e}"))?;
+                    pf_api::style(&p, &like, &mut r)?;
+                }
+                json(&r)
             }
             "verify_map" => {
                 let player = Some(arg("player")).filter(|s| !s.is_empty()).map(pf_api::player).transpose()?;

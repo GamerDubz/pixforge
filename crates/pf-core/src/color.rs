@@ -1,8 +1,8 @@
 //! Colour arithmetic for shading.
 use crate::Rgba;
 
-/// Lightness (0 to 1), chroma and hue (in turns) in OKLab, where equal steps look equal.
-fn to_lch(c: Rgba) -> [f32; 3] {
+/// Lightness (0 to 1) and the two colour axes of OKLab, where equal steps look equal.
+pub fn lab(c: Rgba) -> [f32; 3] {
     let lin = |v: u8| {
         let v = v as f32 / 255.0;
         if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
@@ -13,7 +13,13 @@ fn to_lch(c: Rgba) -> [f32; 3] {
     let s = (0.08830246 * r + 0.28171884 * g + 0.6299787 * b).cbrt();
     let a = 1.9779985 * l - 2.4285922 * m + 0.4505937 * s;
     let bb = 0.025904037 * l + 0.78277177 * m - 0.80867577 * s;
-    [0.21045426 * l + 0.7936178 * m - 0.004072047 * s, a.hypot(bb), bb.atan2(a) / std::f32::consts::TAU]
+    [0.21045426 * l + 0.7936178 * m - 0.004072047 * s, a, bb]
+}
+
+/// Lightness, chroma and hue (in turns).
+fn to_lch(c: Rgba) -> [f32; 3] {
+    let [l, a, b] = lab(c);
+    [l, a.hypot(b), b.atan2(a) / std::f32::consts::TAU]
 }
 
 fn from_lch([l, c, h]: [f32; 3]) -> Rgba {
@@ -36,7 +42,7 @@ fn from_lch([l, c, h]: [f32; 3]) -> Rgba {
 
 /// How light a colour looks, from 0 to 1.
 pub fn lightness(c: Rgba) -> f32 {
-    to_lch(c)[0]
+    lab(c)[0]
 }
 
 /// `n` colours from dark to light with `base` in the middle. Shadows turn towards blue and lights towards yellow.
