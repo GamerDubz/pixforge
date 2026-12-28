@@ -1,0 +1,9 @@
+# A pixel inside that can be seen well is a highlight.
+# want: ok
+palette a=#808080 w=#ffffff
+sprite wall 7x5
+|aaaaaaa
+|aaaaaaa
+|aaawaaa
+|aaaaaaa
+|aaaaaaa

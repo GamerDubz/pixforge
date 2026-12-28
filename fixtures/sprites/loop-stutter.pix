@@ -1,0 +1,12 @@
+# want: loop-stutter dot 4 0,0
+palette r=#d04040
+sprite dot 6x2
+|rr....
+|rr....
+frame 100
+shift 1,0
+frame 100
+shift 1,0
+frame 100
+shift -2,0
+tag slide 1-4

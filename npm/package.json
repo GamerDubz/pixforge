@@ -1,0 +1,14 @@
+{
+  "name": "pixforge",
+  "version": "1.0.0",
+  "description": "Pixel art and platformer levels from text: checks the craft, proves that levels can be finished, writes Aseprite, Tiled and LDtk files",
+  "type": "module",
+  "bin": { "pixforge": "cli.mjs" },
+  "exports": "./index.mjs",
+  "files": ["cli.mjs", "index.mjs", "lib"],
+  "scripts": { "prepack": "node pack.mjs" },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/GamerDubz/pixforge.git", "directory": "npm" },
+  "keywords": ["pixel-art", "aseprite", "tiled", "ldtk", "sprite", "tilemap", "gamedev", "platformer", "lint", "wasm"]
+}

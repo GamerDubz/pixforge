@@ -1,0 +1,21 @@
+# A pattern of single pixels is a dither and no noise.
+# want: ok
+palette a=#304080 b=#6080d0
+sprite sky 16x16
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+|aaaaaaaaaaaaaaaa
+sky | dither a b b

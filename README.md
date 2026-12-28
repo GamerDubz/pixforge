@@ -1,0 +1,197 @@
+# pixforge
+
+Pixel art and platformer levels from text. It finds craft mistakes, proves that a level can be finished, and writes real `.aseprite`, Tiled and LDtk
+files. One small program: no Aseprite, no window, no GPU.
+
+![A level drawn from text, with the way through it that pixforge found](docs/level.png)
+
+```
+$ pixforge eval cave.pix
+ERROR cave (9, 5): the hole from (4, 5) to (9, 5) is 4 wide, and the player clears 3 [impossible-gap]
+      fix: bring the platforms closer, or add one between them
+warn  ghost frame 1 (13, 0): a single pixel with nothing next to it [orphan-pixel]
+      fix: erase it, or join it to the shape
+```
+
+It is made for AI agents, which can write characters but cannot use a mouse, for CI, and for people who like to keep their art in Git.
+
+## Install
+
+Download the program for Windows, Linux or macOS from the [releases](https://github.com/GamerDubz/pixforge/releases), unpack it and run it.
+Or build it with Rust 1.90 or newer:
+
+```
+cargo install --git https://github.com/GamerDubz/pixforge pixforge
+```
+
+Or run the WASM version with Node 20 or newer, without installing anything:
+
+```
+npx -p https://github.com/GamerDubz/pixforge/releases/latest/download/pixforge-npm.tgz pixforge eval hero.pix
+```
+
+`pixforge serve` opens the web page on your computer: text on the left, pictures and findings on the right.
+
+## Try it
+
+Half a slime in one flat colour. The pipes mirror it, spread five greens over it and draw the line around it:
+
+```
+palette k=#1a1c2c
+ramp 12345 #38b764
+
+sprite slime 20x16 pivot 9,15
+|....................
+|....................
+|....................
+|....................
+|........33..........
+|......3333..........
+|.....33333..........
+|....333333..........
+|...3333333..........
+|...3333333..........
+|..33333333..........
+|..33333333..........
+|..33333333..........
+|..33333333..........
+|...3333333..........
+|....................
+slime | mirror x | shade 3 light tl | outline k
+```
+
+![Three frames of the slime](docs/slime.png)
+
+[examples/slime.pix](examples/slime.pix) has its eyes and the other frames. A level is the same kind of text:
+
+```
+map level1 tile 16
+player 1x1 jump 3 gap 4
+tile @ spawn hero
+tile # solid dirt auto
+|.....*................G.
+|....###..............###
+|@...###.........#....###
+|#######^^^^^############
+```
+
+The whole language is one page: `pixforge spec`. Any `.aseprite`, `.png`, `.tmj` or `.ldtk` file turns into this text with `pixforge export FILE -o FILE.pix`.
+
+## What it finds
+
+| In sprites | Meaning |
+|---|---|
+| double-pixel | a corner that makes a thin line look thick |
+| jaggy | a step in a line that breaks its curve |
+| orphan-pixel | a single pixel with nothing next to it |
+| off-palette, stray-alpha | colours that are not allowed, and pixels that are half transparent |
+| clipped, cut-off | the picture falls off its canvas, or is cut straight at the edge |
+| pivot-drift | the feet slide, although the sprite stands |
+| loop-jump, loop-stutter | the last frame does not lead to the first, or is the same |
+| same-color | two places of the palette hold one colour (only a note) |
+
+| In levels | Meaning |
+|---|---|
+| goal-unreachable | the player cannot get to the goal |
+| impossible-gap, too-high | the jumps that are missing on the way, with their size |
+| soft-lock | the player can get in, but not out and not to the goal |
+| dead-end, item-unreachable, unreachable-platform | a place with no way back, and things nobody gets to |
+| no-spawn, no-goal | the level is not complete |
+
+Every finding has the layer, the frame, x and y, and what to do. For motion there is an onion skin: red was there in the frame before, blue comes in the next.
+
+![Onion skin of the knight](docs/onion.png)
+
+![The knight walks](docs/walk.gif)
+
+**How the player moves:** on whole tiles, with `jump` as the highest step and `gap` as the widest hole. In the air it can steer, turn and stop rising at any
+time. It walks, falls, climbs ladders and stands on one-way platforms. If your game has double jumps, wall jumps, moving platforms or slopes, a level can be possible
+although pixforge says it is not.
+
+## Files
+
+| Format | Writes | Reads |
+|---|---|---|
+| `.aseprite` | layers, frames, tags, pivot as a slice, palette; levels with a tilemap layer | visible layers, frames, tags, pivots and tilemaps in RGBA, grayscale and indexed files |
+| Tiled `.tmj` | tile layer, tileset picture, spawn, goal and items as objects | orthogonal maps with CSV or uncompressed layers, tilesets in the map or as `.tsj` |
+| `.ldtk` | a project of LDtk 1.5.3 with tiles, IntGrid and entities | levels in one project file |
+| `.png` | an atlas with JSON in Aseprite's own layout, or a sheet to look at | one sprite with one frame |
+| `.gif` | one animation, in its own timing | |
+
+pixforge draws with at most 1024x1024 pixels in a sprite and 256 colours. Reading an `.aseprite` file and writing it again keeps what the table names. Hidden
+layers, groups, opacity, blend modes and other slices are not kept: a `note:` names each of them, so keep the original.
+
+## Use
+
+```
+pixforge eval FILE                       check sprites and levels
+pixforge lint FILE --palette pico8       only sprites, and only these colours
+pixforge verify-map FILE --player "1x2 jump 3 gap 4"
+pixforge export FILE -o hero.aseprite    or .png .gif .tmj .ldtk .pix, or art/ for everything
+pixforge render FILE -o sheet.png        a picture of all frames; --onion for motion, --path for a level
+pixforge serve                           the web page, on this computer
+pixforge spec                            the language and the JSON output
+```
+
+**In CI:** `--strict` exits with code 3 when something is wrong, `--json` prints one JSON object. `export --strict` then writes nothing.
+
+**For AI agents:** `claude mcp add pixforge -- /path/to/pixforge mcp`. Tools: `spec`, `eval`, `lint` and `verify_map`; together they take 471 tokens of
+context, and the language 613 (counted with `o200k_base`). `eval` writes all its files or, when there is an error, none.
+[skills/pixforge/SKILL.md](skills/pixforge/SKILL.md) tells an agent how to work with it.
+
+**On a website:** put the folder `web` on any static host. Files stay in the browser.
+
+**In JavaScript:** `import { check, render, gif, exportFiles } from 'pixforge'` with the npm package from the releases.
+
+## Build
+
+`bash build.sh` with Rust, the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 0.2.130. `cargo test` runs the tests, `node tests/web.mjs` compares the
+program with the WASM. The parts are `pf-core` (the model), `pf-dsl`, `pf-lint`, `pf-play` (levels), `pf-io` (files and pictures), `pf-api`, `pf-cli` and `pf-wasm`.
+`.aseprite` files go through [aseprite-io](https://crates.io/crates/aseprite-io).
+
+## How well it works
+
+- 28 sprites and 23 levels in `fixtures/`, good ones and broken ones, were worked out by hand. All of them get the expected findings at the expected places, and no others.
+- A second, slow and simple solver plays random levels. In 20,000 rounds it and the fast one never disagreed about what can be reached or where the player is stuck.
+  (`ROUNDS=20000 cargo test --release -p pf-play`)
+- 19 files from Aseprite's own tests are read the same as by another reader, [asefile](https://crates.io/crates/asefile), and 300 random sprites come back unchanged from
+  `.aseprite` and from text.
+- The written files are read by other programs: maps by pytiled-parser, `.ldtk` against the official JSON schema, pictures by Pillow (`tests/formats.py`).
+- The program, the WASM and the npm package give the same answers and the same files on all fixtures and examples.
+
+The files have not been opened by hand in Aseprite, Tiled, LDtk, Godot or Unity yet. If one of them complains, please [send the file](CONTRIBUTING.md).
+
+## Benchmarks
+
+Medians on Windows 11 with a Ryzen 5 2600. "Program" is a whole run of the command line, with starting up and reading the file. "WASM" is
+the browser version, already loaded, in Node 24.
+
+| | Program | WASM |
+|---|---:|---:|
+| Start up, and print the language | 14.0 ms |  |
+| Check the example: 6 sprites, 1 level | 16.3 ms | 2.2 ms |
+| Check a level of 60 x 17 tiles | 14.8 ms | 0.5 ms |
+| Check a level of 200 x 20 tiles | 16.3 ms | 1.7 ms |
+| Check a level of 1,000 x 30 tiles | 24.2 ms | 7.9 ms |
+| Check 10 sprites, 32 x 32, 8 frames each | 25.1 ms | 14.1 ms |
+| Check 100 sprites, 32 x 32, 8 frames each | 126.2 ms | 137.5 ms |
+| Export the example to every format | 48.3 ms | 7.7 ms |
+| Onion skin of 10 sprites | 205.8 ms | 244.5 ms |
+| Size on disk (Windows) | 1.37 MB | 0.83 MB, 306 KB compressed |
+
+The level checker alone, without starting up or reading text:
+
+| Level | Time |
+|---|---:|
+| The example, 24 x 10 tiles | 0.24 ms |
+| 60 x 17 tiles | 0.52 ms |
+| 200 x 20 tiles | 1.54 ms |
+| 1,000 x 30 tiles | 8.60 ms |
+
+Run `node bench/bench.mjs` after building. It also checks that no result has changed; every sample is in `bench/results.json`. The levels and sprites are made by
+`bench/inputs.mjs`.
+
+## License
+
+MIT. The files in `crates/pf-io/tests/aseprite` come from the tests of Aseprite, under their own [MIT license](crates/pf-io/tests/aseprite/LICENSE). To help, see
+[CONTRIBUTING.md](CONTRIBUTING.md).

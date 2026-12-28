@@ -1,0 +1,12 @@
+# A pit that is deeper than a jump, and no way out.
+# want: soft-lock m 2,6
+map m tile 16
+player 1x1 jump 2 gap 4
+|.........
+|.........
+|@.......G
+|##....###
+|##....###
+|##....###
+|##....###
+|#########

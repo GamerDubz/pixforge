@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pixforge: pixel art and levels from text</title>
+<meta name="description" content="Writes pixel art and platformer levels from text, finds craft mistakes, proves that levels can be finished, and saves Aseprite, Tiled and LDtk files. In your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%231a1c2c' d='M2 0h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z'/><path fill='%2338b764' d='M2 1h4v1h1v4h-1v1h-4v-1h-1v-4h1z'/><path fill='%23a7f070' d='M2 2h2v1h-1v1h-1z'/></svg>">
+
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8; --panel: #fff; --text: #1b2430; --muted: #566273; --line: #d5dae1; --soft: #eceff3;
+    --accent: #2c6a45; --accent-text: #fff; --good: #1c7a43; --bad: #b3261e; --warn: #8a5a00; --mark: #fff2c9;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+    font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --panel: #1a2028; --text: #e6eaf0; --muted: #9ba7b6; --line: #313a46; --soft: #232b35;
+      --accent: #8fd6a8; --accent-text: #0f1f16; --good: #6fcf97; --bad: #ff8a80; --warn: #e9b949; --mark: #4a3f1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0 auto 0 0; letter-spacing: -.01em; }
+  h1 span { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  button, select, .file { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 36px; padding: 5px 12px; cursor: pointer; }
+  .file { display: inline-flex; align-items: center; }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  button:hover, select:hover, .file:hover { border-color: var(--muted); }
+  :focus-visible, .file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  [aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; min-height: 0; }
+  #edit { display: grid; min-height: 0; min-width: 0; border-right: 1px solid var(--line); background: var(--panel); }
+  #code { position: relative; display: grid; grid-template-columns: auto 1fr; overflow: hidden; font: 13px/20px var(--mono); }
+  #lines { padding: 10px 8px 40px 12px; text-align: right; color: var(--muted); user-select: none; overflow: hidden; white-space: pre; }
+  #lines b { font-weight: 700; } #lines .e { color: var(--bad); } #lines .w { color: var(--warn); }
+  textarea { border: 0; outline: 0; resize: none; padding: 10px 12px 40px 6px; font: inherit; color: inherit; background: none; white-space: pre; overflow: auto; min-width: 0; tab-size: 4; }
+  #out { overflow: auto; padding: 14px 16px 32px; min-width: 0; }
+  #sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 12px; }
+  #sum strong { font-size: 17px; }
+  #sum span { color: var(--muted); }
+  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .picture { background: #fafaf9; border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
+  .picture img { display: block; max-width: 100%; image-rendering: pixelated; }
+  .level img { width: 100%; max-width: 1200px; margin: auto; }
+  #motion { display: flex; flex-wrap: wrap; gap: 10px; }
+  figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+  figure img { display: block; margin: auto; image-rendering: pixelated; }
+  figure div { display: grid; place-items: center; min-width: 116px; height: 132px; padding: 8px 14px; background: repeating-conic-gradient(#dcdee2 0 25%, #e8e9ec 0 50%) 0 0 / 16px 16px; }
+  figcaption { font-size: 13px; padding: 4px 10px; text-align: center; border-top: 1px solid var(--line); }
+  h2 { font-size: 14px; margin: 20px 0 6px; }
+  h2 span { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  #body > :first-child > h2:first-child { margin-top: 0; }
+  ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 0 10px; padding: 9px 12px; }
+  li + li { border-top: 1px solid var(--line); }
+  li > b { font-size: 13px; line-height: 22px; font-weight: 650; }
+  li p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  li .why { color: var(--muted); grid-column: 2 / -1; font-size: 14px; }
+  li code { font: 13px/20px var(--mono); }
+  li button { min-height: 24px; padding: 0 8px; font-size: 13px; color: var(--accent); align-self: start; white-space: nowrap; }
+  #error { font: 13px/20px var(--mono); white-space: pre-wrap; margin: 0; color: var(--bad); overflow-wrap: anywhere; }
+  .stale { opacity: .55; transition: opacity .15s .25s; }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) {
+    html, body { height: auto; }
+    header { display: grid; grid-template-columns: 1fr 1fr; }
+    header h1 { grid-column: 1 / -1; }
+    header select { min-width: 0; width: 100%; }
+    .file { justify-content: center; }
+    button, select, .file { min-height: 44px; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    #edit { border-right: 0; border-bottom: 1px solid var(--line); height: 46vh; min-height: 260px; }
+    textarea, #code { font-size: 16px; line-height: 23px; }
+    #out { overflow: visible; }
+    li button { min-height: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<header>
+  <h1>pixforge<span>pixel art and levels from text</span></h1>
+  <select id="examples" aria-label="Examples"><option value="">Examples</option><option value="hero">Knight and level</option><option value="slime">Slime from half a drawing</option><option value="broken">Full of mistakes</option></select>
+  <label class="file" title=".pix, .aseprite, .png, .tmj or .ldtk">Open file<input id="open" type="file" accept=".pix,.txt,.aseprite,.ase,.png,.tmj,.json,.ldtk"></label>
+  <button id="onion" aria-pressed="false" title="Red: only in the frame before. Blue: only in the next one.">Onion skin</button>
+  <select id="save" aria-label="Download"><option value="">Download</option></select>
+</header>
+<main>
+  <section id="edit" aria-label="Source">
+    <div id="code"><div id="lines" aria-hidden="true"></div><textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="pix-pipe text"></textarea></div>
+  </section>
+  <section id="out" aria-label="Result">
+    <p id="sum" role="status"><span>Loading</span></p>
+    <pre id="error" hidden></pre>
+    <div id="body" hidden>
+      <div id="levels"></div>
+      <div id="findings"></div>
+      <div id="motion-box"><h2>Animations</h2><div id="motion"></div></div>
+      <div id="sheet-box"><h2 id="sheet-title">Frames</h2><div class="picture"><img id="sheet" alt="All frames of all sprites"></div></div>
+    </div>
+  </section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const text = $('text');
+let onion = false, marks = {}, file = 'untitled';
+
+// The worker answers in order; only the newest picture counts.
+const worker = new Worker('./worker.js', { type: 'module' });
+const waiting = new Map();
+let id = 0;
+worker.onerror = () => fail('This browser cannot run pixforge: it needs module workers and WebAssembly.');
+worker.onmessage = ({ data }) => {
+  const [yes, no] = waiting.get(data.id);
+  waiting.delete(data.id);
+  data.error === undefined ? yes(data.result) : no(new Error(data.error));
+};
+const ask = (job, rest) => new Promise((yes, no) => { waiting.set(++id, [yes, no]); worker.postMessage({ id, job, ...rest }); });
+
+let busy = false, again = false;
+async function run() {
+  if (busy) { again = true; return; }
+  busy = true;
+  $('out').classList.add('stale');
+  try {
+    const r = await ask('show', { source: text.value, onion });
+    if (!again) await show(r);
+  } catch (e) {
+    if (!again) fail(e.message);
+  }
+  busy = false;
+  if (again) { again = false; return run(); }
+  $('out').classList.remove('stale');
+}
+let timer;
+const soon = () => { clearTimeout(timer); timer = setTimeout(run, 180); };
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function fail(m) {
+  $('sum').replaceChildren(el('strong', { className: 'bad' }, 'This cannot be read'));
+  $('error').textContent = m;
+  $('error').hidden = false;
+  $('body').hidden = true;
+  marks = {};
+  for (const x of m.matchAll(/^line (\d+): /gm)) marks[x[1]] = 'e';
+  number();
+}
+
+/// Loads a picture before it is shown, so that nothing flickers or jumps.
+let urls = [];
+async function image(blob, props = {}, img = new Image()) {
+  const src = URL.createObjectURL(blob);
+  urls.push(src);
+  Object.assign(img, props, { src });
+  await img.decode().catch(() => {});
+  return img;
+}
+
+/// The line where a sprite begins, or the row of a map; there also the character.
+function where(f) {
+  const l = text.value.split('\n'), name = (f.sprite || f.map).replace(/[^\w]/g, '\\$&');
+  const at = l.findIndex(l => new RegExp(`^\\s*(sprite|map)\\s+${name}(\\s|$)`).test(l));
+  if (at < 0 || !f.map) return [at + 1];
+  const rows = l.flatMap((l, i) => i > at && l.startsWith('|') ? [i] : []);
+  return rows[f.y] === undefined ? [at + 1] : [rows[f.y] + 1, f.x + 1];
+}
+
+async function show({ report: r, ms, motion, levels, sheet }) {
+  const old = urls;
+  urls = [];
+  const [maps, moving] = await Promise.all([
+    Promise.all(levels.map(async l => [l.name, await image(l.image, { alt: `The level ${l.name} with the way through it` })])),
+    Promise.all(motion.map(async m => [m, await image(m.image, { alt: m.name })])),
+  ]);
+  if (sheet) await image(sheet, {}, $('sheet'));
+  old.forEach(u => URL.revokeObjectURL(u));
+  $('error').hidden = true;
+  $('body').hidden = false;
+  const n = level => r.findings.filter(f => f.level === level).length;
+  const sprites = r.sprites ?? [], ways = r.maps ?? [];
+  const empty = !sprites.length && !ways.length;
+  const verdict = empty ? ['', 'Nothing here yet'] : r.ok ? ['good', 'No mistakes found'] : ['bad', 'Something is wrong'];
+  const facts = [sprites.length && count(sprites.length, 'sprite'), ways.length && count(ways.length, 'level'), (n('error') || n('warning')) && `${count(n('error'), 'error')}, ${count(n('warning'), 'warning')}`, `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`];
+  $('sum').replaceChildren(el('strong', { className: verdict[0] }, verdict[1]), ...facts.filter(Boolean).map(f => el('span', {}, f)));
+  $('levels').replaceChildren(...maps.flatMap(([name, img], i) => {
+    const w = ways[i];
+    return [el('h2', {}, name, el('span', {}, w.solved ? `can be finished with ${count(w.jumps, 'jump')}` : 'cannot be finished')), el('div', { className: 'picture level' }, img)];
+  }));
+  $('motion').replaceChildren(...moving.map(([m, img]) => el('figure', {}, el('div', {}, img), el('figcaption', {}, m.name))));
+  $('motion-box').hidden = !moving.length;
+  $('sheet-box').hidden = !sheet;
+  $('sheet-title').textContent = onion ? 'Onion skin' : 'Frames';
+  marks = {};
+  const rows = r.findings.map(f => {
+    const [line, column] = where(f), at = [f.sprite || f.map, f.layer, f.frame && `frame ${f.frame}`, `x ${f.x}, y ${f.y}`].filter(Boolean).join(', ');
+    if (line && f.level !== 'info' && marks[line] !== 'e') marks[line] = f.level === 'error' ? 'e' : 'w';
+    const li = el('li', {}, el('b', { className: f.level === 'error' ? 'bad' : f.level === 'warning' ? 'warn' : '' }, f.level), el('p', {}, f.message));
+    if (line) li.append(el('button', { onclick: () => go(line, column) }, `line ${line}`));
+    li.append(el('p', { className: 'why' }, at));
+    if (f.fix) li.append(el('p', { className: 'why' }, `To fix it: ${f.fix}`));
+    return li;
+  });
+  $('findings').replaceChildren(...rows.length ? [el('h2', {}, 'Findings'), el('ul', {}, ...rows)] : []);
+  downloads(sprites, ways);
+  number();
+}
+
+function downloads(sprites, ways) {
+  const group = (label, l) => { const g = el('optgroup', { label }); g.append(...l.map(([t, v]) => el('option', { value: JSON.stringify(v) }, t))); return g; };
+  const l = [group('Text', [[`${file}.pix`, { name: `${file}.pix` }]])];
+  for (const s of sprites) l.push(group(s.name, [
+    [`${s.name}.aseprite`, { name: `${s.name}.aseprite`, sprite: s.name }],
+    ...s.frames > 1 ? [[`${s.name}.gif`, { name: `${s.name}.gif`, sprite: s.name }]] : [],
+  ]));
+  if (sprites.length) l.push(group('All sprites', [['atlas.png and .json', { name: 'atlas.png' }]]));
+  for (const m of ways) l.push(group(m.map, [
+    [`${m.map}.tmj for Tiled`, { name: `${m.map}.tmj`, map: m.map }],
+    [`${m.map}.ldtk`, { name: `${m.map}.ldtk`, map: m.map }],
+    [`${m.map}.aseprite`, { name: `${m.map}.aseprite`, map: m.map }],
+  ]));
+  $('save').replaceChildren($('save').options[0], ...l);
+}
+
+function number() {
+  const n = text.value.split('\n').length;
+  $('lines').innerHTML = Array.from({ length: n }, (_, i) => marks[i + 1] ? `<b class="${marks[i + 1]}">${i + 1}</b>` : i + 1).join('\n');
+  $('lines').scrollTop = text.scrollTop;
+}
+
+function go(line, column) {
+  const l = text.value.split('\n'), at = l.slice(0, line - 1).join('\n').length + (line > 1) + (column ?? 0);
+  text.focus();
+  text.setSelectionRange(at, at + (column ? 1 : l[line - 1].length));
+  text.scrollTop = (line - 5) * parseFloat(getComputedStyle(text).lineHeight);
+  text.scrollLeft = 0;
+  number();
+}
+
+function load(name, t) {
+  file = name;
+  text.value = t;
+  text.scrollTop = 0;
+  marks = {};
+  number();
+  run();
+}
+
+text.oninput = () => { number(); soon(); };
+text.onscroll = () => { $('lines').scrollTop = text.scrollTop; };
+const example = async n => load(n, (await (await fetch(`./examples/${n}.pix`)).text()).replaceAll('\r\n', '\n'));
+$('examples').onchange = e => { if (e.target.value) example(e.target.value); e.target.value = ''; };
+$('onion').onclick = () => { onion = !onion; $('onion').setAttribute('aria-pressed', onion); run(); };
+$('save').onchange = async e => {
+  const v = e.target.value;
+  e.target.value = '';
+  if (!v) return;
+  try {
+    for (const f of await ask('save', { source: text.value, ...JSON.parse(v) })) {
+      const a = el('a', { href: URL.createObjectURL(new Blob([f.data])), download: f.name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+  } catch (x) { fail(x.message); }
+};
+async function open(f) {
+  const name = f.name.replace(/\.[^.]*$/, '');
+  try { load(name, await ask('read', { name: f.name, data: await f.arrayBuffer() })); } catch (x) {
+    // Text with a mistake in it can still be corrected here.
+    if (/\.(pix|txt)$/i.test(f.name)) load(name, (await f.text()).replaceAll('\r\n', '\n')); else fail(`${f.name}: ${x.message}`);
+  }
+}
+$('open').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
+example('hero');
+</script>
+</html>

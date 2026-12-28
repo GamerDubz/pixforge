@@ -1,0 +1,7 @@
+# want: goal-unreachable m 6,1
+# want: impossible-gap m 4,1
+# want: unreachable-platform m 4,1
+map m tile 16
+|#######
+|@..#..G
+|#######

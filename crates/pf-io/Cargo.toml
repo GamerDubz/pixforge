@@ -1,0 +1,20 @@
+[package]
+name = "pf-io"
+description = "Aseprite, Tiled, LDtk, PNG and GIF files for pixforge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pf-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+aseprite-io = "0.2"
+png = "0.18"
+gif = { version = "0.14", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+# A reader of .aseprite files by other people, to check ours.
+asefile = "0.3.8"
+pf-dsl.workspace = true

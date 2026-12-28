@@ -1,0 +1,6 @@
+/target
+node_modules
+*.tgz
+/npm/lib
+/npm/README.md
+/npm/LICENSE

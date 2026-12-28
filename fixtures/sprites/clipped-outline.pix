@@ -1,0 +1,11 @@
+# No room for the outline.
+# want: clipped box 1 1,-1
+palette k=#000000 r=#d04040
+sprite box 6x6
+|.rrrr.
+|.rrrr.
+|.rrrr.
+|.rrrr.
+|......
+|......
+box | outline k

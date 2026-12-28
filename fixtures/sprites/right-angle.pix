@@ -1,0 +1,12 @@
+# A corner with two long arms is a corner.
+# want: ok
+palette k=#000000
+sprite box 8x8
+|........
+|.kkkkkk.
+|.k....k.
+|.k....k.
+|.k....k.
+|.k....k.
+|.kkkkkk.
+|........

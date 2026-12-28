@@ -1,0 +1,15 @@
+# Slides to the right and is back at once.
+# want: loop-jump dot 4 0,0
+palette r=#d04040
+sprite dot 12x4
+|rr..........
+|rr..........
+|rr..........
+|rr..........
+frame 100
+shift 1,0
+frame 100
+shift 1,0
+frame 100
+shift 1,0
+tag slide 1-4

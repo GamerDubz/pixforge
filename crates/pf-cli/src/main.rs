@@ -1,0 +1,182 @@
+//! The command line.
+#![forbid(unsafe_code)]
+
+mod files;
+mod http;
+mod mcp;
+mod rpc;
+
+use pf_api::{Pick, Report, View, What, check, core::*};
+use std::process::ExitCode;
+
+const HELP: &str = "\
+pixforge makes pixel art and tilemaps from text, checks them, and writes files for game engines.
+
+  pixforge eval FILE...                check everything: sprites and levels
+  pixforge lint FILE...                craft mistakes in sprites (--palette FILE: only its colours are allowed)
+  pixforge verify-map FILE...          can the levels be finished? (--player \"1x2 jump 3 gap 4\")
+  pixforge export FILE -o OUT          .aseprite .png (atlas and JSON) .gif .tmj .ldtk .pix, or a folder/ for everything
+  pixforge render FILE -o OUT.png      a picture to look at: all frames; --onion for motion, --path for a level
+  pixforge spec                        the pix-pipe language and the JSON output
+  pixforge mcp                         serve AI agents over standard input and output
+  pixforge serve [ADDRESS]             the web page, on this computer (127.0.0.1:8095)
+
+FILE is pix-pipe text (.pix), .aseprite, .png, .tmj or .ldtk; - is standard input.
+
+  --sprite, --map, --tag NAME          which one, when there are several
+  --scale N                            size of a pixel in render and .gif
+  --strict                             exit with code 3 when something is wrong; export then writes nothing
+  --json                               JSON instead of text
+
+Exit codes: 0 done, 2 the input could not be read, 3 --strict and something is wrong.";
+
+fn main() -> ExitCode {
+    let mut a = pico_args::Arguments::from_env();
+    if a.contains(["-V", "--version"]) {
+        println!("pixforge {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    let help = a.contains(["-h", "--help"]);
+    let cmd = a.subcommand().ok().flatten();
+    if help || cmd.is_none() {
+        println!("{HELP}");
+        return if help { ExitCode::SUCCESS } else { ExitCode::from(2) };
+    }
+    match run(cmd.as_deref().unwrap_or(""), a) {
+        Ok(c) => ExitCode::from(c),
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// A palette by its name, or from any file that has one.
+pub fn limit(p: &mut Project, palette: &str) -> Result<(), String> {
+    let known = pf_api::text(&format!("palette {palette}")).ok().filter(|_| !palette.contains('='));
+    let allowed = match known {
+        Some(k) => k,
+        None => files::load(palette, None)?,
+    };
+    pf_api::limit(p, &allowed);
+    Ok(())
+}
+
+fn emit(data: &[u8]) {
+    use std::io::Write;
+    // A reader that closes early, such as `head`, is not an error.
+    let _ = std::io::stdout().write_all(data);
+}
+
+fn run(cmd: &str, mut a: pico_args::Arguments) -> Result<u8, String> {
+    let strict = a.contains("--strict");
+    let json = a.contains("--json");
+    let (onion, path) = (a.contains("--onion"), a.contains("--path"));
+    let mut opt = |k: &'static str| a.opt_value_from_str::<_, String>(k).map_err(|e| e.to_string());
+    let palette = opt("--palette")?;
+    let player = opt("--player")?.map(|s| pf_api::player(&s)).transpose()?;
+    let scale = opt("--scale")?
+        .map(|s| s.parse().ok().filter(|n| (1..=32).contains(n)).ok_or("--scale is a number from 1 to 32"))
+        .transpose()?;
+    let pick = Pick { sprite: opt("--sprite")?, map: opt("--map")?, tag: opt("--tag")?, scale };
+    let out = opt("-o")?.or(opt("--out")?);
+    let mut rest = vec![];
+    for x in a.finish() {
+        let x = x.into_string().map_err(|_| "an argument is not text")?;
+        if x.starts_with('-') && x != "-" {
+            return Err(format!("unknown option {x}; see pixforge --help"));
+        }
+        rest.push(x);
+    }
+    let one = || match &rest[..] {
+        [f] => files::load(f, player),
+        [] => Err("which file?".into()),
+        _ => Err("give one file".into()),
+    };
+    match cmd {
+        "spec" => emit(pf_api::SPEC.as_bytes()),
+        "eval" | "lint" | "verify-map" => {
+            let what = match cmd {
+                "eval" => What::All,
+                "lint" => What::Sprites,
+                _ => What::Maps,
+            };
+            if rest.is_empty() {
+                return Err("which file?".into());
+            }
+            let mut l: Vec<Report> = vec![];
+            for f in &rest {
+                let mut p = files::load(f, player)?;
+                match what {
+                    What::Sprites if p.sprites.is_empty() => return Err(format!("{f}: there is no sprite in this file")),
+                    What::Maps if p.maps.is_empty() => return Err(format!("{f}: there is no map in this file")),
+                    _ => {}
+                }
+                if let Some(q) = &palette {
+                    limit(&mut p, q)?;
+                }
+                let mut r = check(&p, what);
+                if rest.len() > 1 {
+                    r.file.clone_from(f);
+                }
+                l.push(r);
+            }
+            if json {
+                let v = if let [r] = &l[..] { serde_json::to_string(r) } else { serde_json::to_string(&l) };
+                emit((v.map_err(|e| e.to_string())? + "\n").as_bytes());
+            } else {
+                for r in &l {
+                    if !r.file.is_empty() {
+                        emit(format!("== {}\n", r.file).as_bytes());
+                    }
+                    emit(pf_api::report_text(r).as_bytes());
+                }
+            }
+            return Ok(if strict && l.iter().any(|r| !r.ok) { 3 } else { 0 });
+        }
+        "export" => {
+            let p = one()?;
+            let mut out = out.ok_or("where to? -o OUT.aseprite, .png, .gif, .tmj, .ldtk, .pix, or -o FOLDER/")?;
+            if std::path::Path::new(&out).is_dir() && !out.ends_with(['/', '\\']) {
+                out.push('/');
+            }
+            if strict {
+                let r = check(&p, What::All);
+                if !r.ok {
+                    eprintln!("{}nothing was written", pf_api::report_text(&r));
+                    return Ok(3);
+                }
+            }
+            let l = pf_api::export(&p, &out, &pick)?;
+            files::write(&l)?;
+            p.notes.iter().for_each(|x| eprintln!("note: {x}"));
+            l.iter().for_each(|f| emit(format!("wrote {} ({} bytes)\n", f.0, f.1.len()).as_bytes()));
+        }
+        "render" => {
+            let p = one()?;
+            let v = if onion {
+                View::Onion
+            } else if path {
+                View::Map
+            } else {
+                pf_api::usual(&p, &pick)
+            };
+            let b = pf_api::render(&p, v, &pick)?.png()?;
+            match out {
+                Some(f) if f.to_lowercase().ends_with(".png") => files::write(&[(f, b)])?,
+                Some(f) => return Err(format!("cannot write {f}: the name must end in .png")),
+                None => emit(&b),
+            }
+            if strict && !check(&p, What::All).ok {
+                return Ok(3);
+            }
+        }
+        "serve" => {
+            let at = rest.first().map_or("127.0.0.1:8095", |s| s);
+            http::serve(at).map_err(|e| format!("cannot serve on {at}: {e}"))?;
+        }
+        "mcp" => mcp::serve()?,
+        x => return Err(format!("unknown command {x}; see pixforge --help")),
+    }
+    Ok(0)
+}

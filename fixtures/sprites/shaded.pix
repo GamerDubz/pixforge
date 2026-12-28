@@ -1,0 +1,18 @@
+# Shading, mirror and outline make nothing to complain about.
+# want: ok
+palette k=#1a1c2c
+ramp 12345 #38b764
+sprite slime 16x12
+|................
+|................
+|......333333333.
+|....33333333333.
+|...333333333333.
+|..3333333333333.
+|..3333333333333.
+|..3333333333333.
+|..3333333333333.
+|...333333333333.
+|................
+|................
+slime | mirror x | shade 3 light tl | outline k

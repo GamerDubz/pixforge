@@ -1,0 +1,12 @@
+# The outline ends at the right edge.
+# want: cut-off head 1 7,2
+palette k=#000000 r=#d04040
+sprite head 8x8
+|...kkkkk
+|..krrrrk
+|.krrrrrr
+|.krrrrrr
+|.krrrrrr
+|.krrrrrr
+|..krrrrk
+|...kkkkk

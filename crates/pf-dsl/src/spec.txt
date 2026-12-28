@@ -1,0 +1,32 @@
+pix-pipe: one statement per line; lines starting with | are rows of pixels or tiles; a line starting with # is a comment.
+
+palette k=#1a1c2c w=#f4f4f4        one character per colour; . is transparent
+palette sweetie16                  or pico8, gameboy: keys 0-9a-f
+ramp 12345 #b13e53                 new colours, dark to light, hue-shifted; without #hex: existing keys
+
+sprite hero 16x16 pivot 8,15       then rows, W characters each, H rows
+layer body                         optional; layers go bottom to top
+frame 120 [pivot X,Y]              next frame, ms; starts as a copy of the frame before
+at 4,10                            the rows that follow change only this part; space keeps a pixel
+shift 0,-1 | flip x | clear        this frame (after `layer`: this layer)
+tag walk 1-4 [pingpong] [reverse] [once] [air]
+draw hero/body 2 at 4,10           rows that change a finished sprite; without `at`: a whole picture
+
+hero | mirror x | outline k        copies the left half to the right; adds a line around it
+hero/body | shade 3 light tl [dither]    spreads the ramp of colour 3 over areas of colour 3
+hero | dither 1 2 b                gradient from 1 to 2 towards t, b, l, r
+hero | replace a b | shift 1,0
+sprite left = hero | flip x
+dirt | autotile kg                 16 edge tiles: k on the open edge, g inside it
+
+map level1 tile 16
+player 1x2 jump 3 gap 4 [drop]     tiles: size, highest step, widest hole; drop = falls through oneway on purpose
+tile # solid dirt auto             CHARACTER KIND [SPRITE [auto]]
+tile o item coin                   kinds: air . solid # oneway = hazard ^ ladder H spawn @ goal G item *
+|...@....G..
+|###########
+
+Results: {ok, sprites:[...], maps:[{map, solved, jumps, path:[[x,y]], reached, places}], findings:[{code, level:error|warning|info, sprite|map, layer, frame, x, y, at:[[x,y]], message, fix}], notes:[what reading the file left out]}
+x, y from 0; frames from 1. ok is false after an error, and after a warning about a sprite; --strict then exits 3.
+Sprite codes: clipped off-palette stray-alpha double-pixel jaggy orphan-pixel cut-off pivot-drift loop-jump loop-stutter same-color
+Map codes: no-spawn no-goal goal-unreachable impossible-gap too-high soft-lock dead-end item-unreachable unreachable-platform

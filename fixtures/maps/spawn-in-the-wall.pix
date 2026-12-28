@@ -1,0 +1,7 @@
+# A player of two tiles under a ceiling of one.
+# want: no-spawn m 1,1
+map m tile 16
+player 1x2 jump 3 gap 3
+|#####
+|#@.G#
+|#####

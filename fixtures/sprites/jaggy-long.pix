@@ -1,0 +1,10 @@
+# Steps of 1, 1, 4, 1, 1.
+# want: jaggy hill 1 2,2
+palette g=#40a040
+sprite hill 9x6
+|g........
+|gg.......
+|gggggg...
+|ggggggg..
+|gggggggg.
+|gggggggg.

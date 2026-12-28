@@ -1,0 +1,8 @@
+# want: clipped box 1 4,-1
+palette r=#d04040
+sprite box 6x4
+|....rr
+|....rr
+|....rr
+|......
+box | shift 0,-1

@@ -1,0 +1,10 @@
+# The hole is narrow enough, but the ceiling stops the jump.
+# want: goal-unreachable m 8,2
+# want: impossible-gap m 7,2
+# want: unreachable-platform m 7,2
+map m tile 16
+player 1x1 jump 3 gap 4
+|#########
+|#########
+|@.......G
+|###....##

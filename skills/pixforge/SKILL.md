@@ -1,0 +1,24 @@
+---
+name: pixforge
+description: Make and check pixel art, sprite animations and 2D platformer levels from text, and write .aseprite, Tiled, LDtk, sprite atlas, GIF and PNG files without Aseprite. Use when asked to draw or fix sprites, tiles or animations, to build or test a platformer level, or to find out whether a level can be finished.
+---
+
+# pixforge
+
+Works through the command line, or through the MCP tools `spec`, `eval`, `lint` and `verify_map` with the same behaviour.
+
+1. Run `pixforge spec` once. It is short and has the whole language and the JSON output.
+2. Write the sprites and the level as characters into one `.pix` file. Start small: one frame, 16x16, 4 to 8 colours. Let pipes do the repeated work:
+   `mirror` for symmetry, `shade` for light, `outline` for the line around it, `autotile` for the 16 edges of a tile.
+3. Run `pixforge eval --strict --json FILE`. Exit code 0: go on. Exit code 3: every finding has a `code`, the exact `frame`, `x` and `y`, and a `fix`.
+   Correct those places and run it again. To change a few pixels, add `draw NAME FRAME at X,Y` and only the rows that change.
+4. Look at it: `pixforge render FILE -o sheet.png`, with `--onion` for motion (red was there before, blue comes next) and `--path` for a level with the way through it.
+   Numbers cannot say whether a knight looks like a knight. Open the picture, and correct what looks wrong.
+5. Write the files: `pixforge export --strict FILE -o hero.aseprite`, `-o level1.tmj`, `-o level1.ldtk`, `-o atlas.png`, or `-o art/` for everything. With an error nothing is written.
+
+- Exit code 2: the text could not be read. The message has the line and what was expected. With MCP the call fails with the same message.
+- `lint art.aseprite --palette pico8` and `verify-map level.tmj --player "1x2 jump 3 gap 4"` check files that people made. Read-only: do not export over them unless asked.
+- `player` must be what the game really does: `jump` is the highest step in tiles, `gap` the widest hole. Look them up in the game's code, or ask.
+- In a level, correct `impossible-gap` and `too-high` first: they name the jumps that are missing on the way to the goal. `soft-lock` is a place where the player can get in, but neither out nor to the goal.
+- Do not make the player stronger or remove a goal to make a check pass. Ask the user when the level and the task contradict each other.
+- A warning can be wrong about a style that is meant that way. Say so to the user instead of spoiling the picture.

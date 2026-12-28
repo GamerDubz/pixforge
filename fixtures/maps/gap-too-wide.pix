@@ -1,0 +1,10 @@
+# want: goal-unreachable m 9,3
+# want: impossible-gap m 7,3
+# want: unreachable-platform m 7,3
+map m tile 16
+player 1x1 jump 3 gap 3
+|..........
+|..........
+|..........
+|@........G
+|###....###

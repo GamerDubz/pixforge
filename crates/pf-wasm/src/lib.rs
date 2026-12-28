@@ -1,0 +1,96 @@
+//! pixforge for browsers and Node: text or files in, JSON and files out.
+//!
+//! Errors are JavaScript exceptions with the same message as the command line gives.
+// wasm-bindgen writes unsafe code for the boundary, so this crate alone cannot forbid it.
+#![deny(unsafe_op_in_unsafe_fn)]
+
+use pf_api::{Pick, View, What, core::*};
+use wasm_bindgen::prelude::*;
+
+fn json(p: &Project, what: Option<String>) -> Result<String, String> {
+    let what = match what.as_deref() {
+        None => What::All,
+        Some("sprites") => What::Sprites,
+        Some("maps") => What::Maps,
+        Some(w) => return Err(format!("`{w}` is not sprites or maps")),
+    };
+    serde_json::to_string(&pf_api::check(p, what)).map_err(|e| e.to_string())
+}
+
+/// The language and the results, in short.
+#[wasm_bindgen]
+pub fn spec() -> String {
+    pf_api::SPEC.into()
+}
+
+/// The version of the program.
+#[wasm_bindgen]
+pub fn version() -> String {
+    env!("CARGO_PKG_VERSION").into()
+}
+
+/// The same JSON as `pixforge eval --json`; with `sprites` or `maps`, that of `lint` or `verify-map`.
+#[wasm_bindgen]
+pub fn check(source: &str, what: Option<String>) -> Result<String, String> {
+    json(&pf_api::text(source)?, what)
+}
+
+/// Reads an `.aseprite`, `.png`, `.tmj`, `.ldtk` or `.pix` file and gives it back as pix-pipe text.
+#[wasm_bindgen]
+pub fn read(name: &str, data: &[u8]) -> Result<String, String> {
+    let find = |n: &str| Err(format!("this file needs {n}: embed the tileset in the map"));
+    Ok(pf_api::print(&pf_api::load(name, data, None, &find)?))
+}
+
+/// The same JSON for a file. `player` is like `1x2 jump 3 gap 4`. Only here are stray colours and opacities found.
+#[wasm_bindgen]
+pub fn check_file(name: &str, data: &[u8], what: Option<String>, player: Option<String>) -> Result<String, String> {
+    let player = player.map(|p| pf_api::player(&p)).transpose()?;
+    let find = |n: &str| Err(format!("this file needs {n}: embed the tileset in the map"));
+    json(&pf_api::load(name, data, player, &find)?, what)
+}
+
+/// A PNG to look at. `view` is `sheet`, `onion` or `map`; `name` is one sprite or map.
+#[wasm_bindgen]
+pub fn render(source: &str, view: &str, name: Option<String>, scale: Option<i32>) -> Result<Vec<u8>, String> {
+    let view = match view {
+        "sheet" => View::Sheet,
+        "onion" => View::Onion,
+        "map" => View::Map,
+        v => return Err(format!("`{v}` is not sheet, onion or map")),
+    };
+    let (sprite, map) = if view == View::Map { (None, name) } else { (name, None) };
+    pf_api::render(&pf_api::text(source)?, view, &Pick { sprite, map, scale, tag: None })?.png()
+}
+
+/// An animated GIF of a sprite, or of one of its tags.
+#[wasm_bindgen]
+pub fn gif(source: &str, sprite: Option<String>, tag: Option<String>, scale: Option<i32>) -> Result<Vec<u8>, String> {
+    pf_api::gif(&pf_api::text(source)?, &Pick { sprite, tag, scale, map: None }, "")
+}
+
+/// The files that `export` makes.
+#[wasm_bindgen]
+pub struct Files(Vec<pf_api::File>);
+
+#[wasm_bindgen]
+impl Files {
+    #[wasm_bindgen(getter)]
+    pub fn length(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn name(&self, i: usize) -> Option<String> {
+        self.0.get(i).map(|f| f.0.clone())
+    }
+
+    pub fn data(&self, i: usize) -> Option<Vec<u8>> {
+        self.0.get(i).map(|f| f.1.clone())
+    }
+}
+
+/// Everything that belongs to one file name, as `pixforge export -o NAME` writes it. A name that ends in `/` gives all files.
+#[wasm_bindgen]
+pub fn export_files(source: &str, name: &str, sprite: Option<String>, map: Option<String>) -> Result<Files, String> {
+    Ok(Files(pf_api::export(&pf_api::text(source)?, name, &Pick { sprite, map, ..Default::default() })?))
+}

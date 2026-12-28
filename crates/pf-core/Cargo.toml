@@ -1,0 +1,10 @@
+[package]
+name = "pf-core"
+description = "The sprite and tilemap model of pixforge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true

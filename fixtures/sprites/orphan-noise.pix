@@ -1,0 +1,9 @@
+# A pixel that can hardly be seen.
+# want: orphan-pixel wall 1 3,2
+palette a=#808080 b=#888888
+sprite wall 7x5
+|aaaaaaa
+|aaaaaaa
+|aaabaaa
+|aaaaaaa
+|aaaaaaa

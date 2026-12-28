@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "The official MCP clients, only for tests/mcp.mjs",
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3"
+  }
+}

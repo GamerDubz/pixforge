@@ -1,0 +1,10 @@
+# Only single pixels: meant to be so.
+# want: ok
+palette y=#ffd040
+sprite rain 6x6
+|y.....
+|...y..
+|......
+|.y....
+|.....y
+|...y..

@@ -1,0 +1,14 @@
+[package]
+name = "pf-play"
+description = "Proves that a platformer level can be finished"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pf-core.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+pf-dsl.workspace = true

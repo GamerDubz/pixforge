@@ -1,0 +1,13 @@
+# A ledge from where the player can only fall.
+# want: dead-end m 5,6
+map m tile 16
+player 1x1 jump 1 gap 3
+|..........
+|..........
+|@........G
+|###...####
+|###...####
+|###...####
+|###...####
+|###..#####
+|###..#####

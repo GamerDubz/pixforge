@@ -1,0 +1,12 @@
+# The same pit with spikes: the player dies and starts again.
+# want: ok
+map m tile 16
+player 1x1 jump 3 gap 4
+|.........
+|.........
+|@.......G
+|##....###
+|##....###
+|##....###
+|##^^^^###
+|#########

@@ -1,0 +1,14 @@
+# want: ok
+palette r=#d04040
+sprite man 5x8 pivot 2,7
+|.....
+|.....
+|.....
+|.rrr.
+|.rrr.
+|.rrr.
+|.rrr.
+|.r.r.
+frame 100
+shift 0,-2
+tag jump 1-2 air once

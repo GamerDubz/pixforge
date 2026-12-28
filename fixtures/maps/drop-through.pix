@@ -1,0 +1,9 @@
+# The goal is under a oneway tile.
+# want: ok
+map m tile 16
+player 1x1 jump 3 gap 3 drop
+|@.....
+|#==###
+|#....#
+|#...G#
+|######

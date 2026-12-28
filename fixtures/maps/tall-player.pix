@@ -1,0 +1,11 @@
+# A gap in the wall of one tile is too low.
+# want: goal-unreachable m 6,3
+# want: impossible-gap m 4,3
+# want: unreachable-platform m 4,3
+map m tile 16
+player 1x2 jump 3 gap 3
+|...#...
+|...#...
+|...#...
+|@.....G
+|#######

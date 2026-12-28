@@ -1,0 +1,5 @@
+# want: no-goal m 0,0
+map m tile 16
+|...
+|@..
+|###

@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.aseprite binary
+*.gif binary
+*.gz binary
+*.png binary
+*.ttf binary
+*.wasm binary
